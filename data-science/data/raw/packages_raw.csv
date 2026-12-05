@@ -1,0 +1,3 @@
+package_id,package_code,package_type,duration_days,price,is_active
+1,P,bulanan_reguler,30,150000,True
+2,PT,bulanan_pt,30,500000,True
