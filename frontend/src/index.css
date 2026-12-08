@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 96px;
+}
+
+body {
+  @apply bg-blush text-maroon-900 antialiased font-sans;
+}
+
+::selection {
+  background: #EE2D84;
+  color: #fff;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee 38s linear infinite;
+}
+
+/* ---------- pattern latar ---------- */
+.pattern-dots {
+  background-image: radial-gradient(rgba(46, 14, 34, 0.09) 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+.pattern-plus {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M20 16v8M16 20h8' stroke='%23EE2D84' stroke-opacity='0.14' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 40px 40px;
+}
+.pattern-diagonal-light {
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 16px);
+}
+.pattern-grid-light {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 70% 40%, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 70% 40%, black 30%, transparent 75%);
+}
+
+/* scroll reveal */
+.reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@layer components {
+  .eyebrow {
+    @apply text-[11px] font-bold uppercase tracking-[0.18em] text-pink;
+  }
+  .btn-pink {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-pink px-6 py-3 text-sm font-semibold text-white
+      shadow-[0_12px_30px_-12px_rgba(238,45,132,0.75)] transition duration-300
+      hover:-translate-y-0.5 hover:bg-pink-600 active:translate-y-0
+      disabled:cursor-not-allowed disabled:bg-maroon-700/25 disabled:text-white/70 disabled:shadow-none disabled:translate-y-0;
+  }
+  .btn-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-maroon-800 px-6 py-3 text-sm font-semibold text-white
+      transition duration-300 hover:-translate-y-0.5 hover:bg-maroon-700 active:translate-y-0
+      disabled:cursor-not-allowed disabled:bg-maroon-900/20 disabled:translate-y-0;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-white/35 px-6 py-3 text-sm font-semibold text-white
+      transition duration-300 hover:border-white hover:bg-white/10;
+  }
+  .card {
+    @apply rounded-3xl border border-maroon-900/10 bg-white;
+  }
+  .input {
+    @apply w-full rounded-xl border border-maroon-900/15 bg-white px-4 py-3 text-sm text-maroon-900 outline-none
+      transition placeholder:text-maroon-900/35 focus:border-pink focus:ring-4 focus:ring-pink/15;
+  }
+  .pill {
+    @apply inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .animate-fade-up, .animate-toast-in, .animate-pop-in, .animate-marquee { animation: none; }
+}
