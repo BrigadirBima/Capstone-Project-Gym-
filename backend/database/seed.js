@@ -4,12 +4,12 @@ import bcrypt from 'bcryptjs';
 import pg from 'pg';
 import dotenv from 'dotenv';
 
-const { pool } = pg;
+const { Pool } = pg;
 const __dirname = import.meta.dirname;
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-const tables = [
+const TABLES = [
   'users',
   'membership_plans',
   'orders',
@@ -33,7 +33,7 @@ async function runSeed() {
   }
 
   const isLocal = /localhost|127\.0\.0\.1/.test(connectionString);
-  const pool = new pool({
+  const pool = new Pool({
     connectionString,
     ssl: isLocal ? false : { rejectUnauthorized: false },
   });
@@ -46,7 +46,7 @@ async function runSeed() {
     await pool.query(sql);
 
     const adminHash = await bcrypt.hash('admin123', 10);
-    const userHash = await bcrypt.hash('user123', 10);
+    const userHash = await bcrypt.hash('member123', 10);
 
     await pool.query(`UPDATE users SET password_hash = $1 WHERE role = 'ADMIN'`, [adminHash]);
     await pool.query(`UPDATE users SET password_hash = $1 WHERE role = 'USER'`, [userHash]);

@@ -3,7 +3,7 @@ import path from 'path';
 import pg from 'pg';
 import dotenv from 'dotenv';
 
-const { pool } = pg;
+const { Pool } = pg;
 const __dirname = import.meta.dirname;
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -15,7 +15,7 @@ async function initSchema() {
   }
   
   const isLocal = /localhost|127\.0\.0\.1/.test(connectionString);
-  const pool = new pool({
+  const pool = new Pool({
     connectionString,
     ssl: isLocal ? false : { rejectUnauthorized: false },
   });
