@@ -1,6 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Check, Dumbbell, Zap, Handshake, TrendingUp, Pill, MessageCircle } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CupSoda,
+  Droplets,
+  Dumbbell,
+  Flame,
+  Handshake,
+  HeartPulse,
+  MessageCircle,
+  Pill,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  TrendingUp,
+  Zap,
+} from 'lucide-react'
 import Reveal from '../components/Reveal.jsx'
 import MemberDashboard from './MemberDashboard.jsx'
 import { useApp } from '../context/AppContext.jsx'
@@ -14,6 +32,7 @@ import {
   membershipCards,
   products,
   productFilters,
+  rupiah,
   waLink,
 } from '../lib/data.js'
 
@@ -209,14 +228,99 @@ function Facility() {
 }
 
 // ---------- PRODUK ----------
+const productIconMap = {
+  Pill,
+  Dumbbell,
+  Flame,
+  CupSoda,
+  Sparkles,
+  HeartPulse,
+  Droplets,
+  ShieldCheck,
+  ShoppingBag,
+}
+
 function ProductIcon({ name }) {
-  const Icon = name === 'Pill' ? Pill : Dumbbell
+  const Icon = productIconMap[name] || Dumbbell
   return <Icon className="h-14 w-14 text-maroon-800/80 transition duration-500 group-hover:scale-110 group-hover:-rotate-6" strokeWidth={1.4} />
+}
+
+function useVisibleCards() {
+  const getCount = () => {
+    if (typeof window === 'undefined') return 3
+    if (window.matchMedia('(min-width: 1024px)').matches) return 3
+    if (window.matchMedia('(min-width: 640px)').matches) return 2
+    return 1
+  }
+
+  const [count, setCount] = useState(getCount)
+
+  useEffect(() => {
+    const mqLg = window.matchMedia('(min-width: 1024px)')
+    const mqSm = window.matchMedia('(min-width: 640px)')
+    const update = () => setCount(getCount())
+    mqLg.addEventListener('change', update)
+    mqSm.addEventListener('change', update)
+    return () => {
+      mqLg.removeEventListener('change', update)
+      mqSm.removeEventListener('change', update)
+    }
+  }, [])
+
+  return count
 }
 
 function Products() {
   const [filter, setFilter] = useState('Semua')
+  const [index, setIndex] = useState(0)
+  const touchStartX = useRef(null)
+  const visibleCount = useVisibleCards()
+
   const list = products.filter((p) => filter === 'Semua' || p.category === filter)
+  const maxIndex = Math.max(0, list.length - visibleCount)
+  const clampedIndex = Math.min(index, maxIndex)
+
+  const handleFilterChange = (nextFilter) => {
+    setFilter(nextFilter)
+    setIndex(0)
+  }
+
+  const prev = () => {
+    if (maxIndex === 0) return
+    setIndex((i) => (i <= 0 ? maxIndex : i - 1))
+  }
+
+  const next = () => {
+    if (maxIndex === 0) return
+    setIndex((i) => (i >= maxIndex ? 0 : i + 1))
+  }
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null
+  }
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null) return
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current
+    const delta = touchStartX.current - endX
+    touchStartX.current = null
+    if (Math.abs(delta) < 40) return
+    if (delta > 0) next()
+    else prev()
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      prev()
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      next()
+    }
+  }
+
+  const rangeStart = list.length === 0 ? 0 : clampedIndex + 1
+  const rangeEnd = Math.min(list.length, clampedIndex + visibleCount)
 
   return (
     <section id="produk" className="pattern-dots scroll-mt-24 bg-mint-50 py-24">
@@ -230,54 +334,125 @@ function Products() {
             </p>
           </Reveal>
           <Reveal delay={120}>
-            <div className="flex flex-wrap gap-2">
-              {productFilters.map((f) => (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap gap-2">
+                {productFilters.map((f) => (
+                  <button
+                    key={f}
+                    onClick={() => handleFilterChange(f)}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      filter === f ? 'bg-maroon-800 text-white shadow-md' : 'bg-white text-maroon-900/70 hover:text-pink'
+                    }`}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
                 <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-                    filter === f ? 'bg-maroon-800 text-white shadow-md' : 'bg-white text-maroon-900/70 hover:text-pink'
-                  }`}
+                  type="button"
+                  onClick={prev}
+                  disabled={maxIndex === 0}
+                  aria-label="Produk sebelumnya"
+                  className="grid h-10 w-10 place-items-center rounded-full border border-maroon-900/15 bg-white text-maroon-900 shadow-sm transition hover:border-pink hover:bg-pink hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-maroon-900/15 disabled:hover:bg-white disabled:hover:text-maroon-900"
                 >
-                  {f}
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={next}
+                  disabled={maxIndex === 0}
+                  aria-label="Produk berikutnya"
+                  className="grid h-10 w-10 place-items-center rounded-full border border-maroon-900/15 bg-white text-maroon-900 shadow-sm transition hover:border-pink hover:bg-pink hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-maroon-900/15 disabled:hover:bg-white disabled:hover:text-maroon-900"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           </Reveal>
         </div>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {list.map((p, i) => (
-            <Reveal key={p.id} delay={i * 80}>
-              <article className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-[0_20px_40px_-32px_rgba(46,14,34,.5)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_34px_60px_-32px_rgba(46,14,34,.55)]">
-                <div className={`relative grid h-64 place-items-center overflow-hidden ${p.accent}`}>
-                  {p.image ? (
-                    <img src={p.image} alt={p.name} className="h-full w-full object-contain p-6 transition duration-700 group-hover:scale-105" />
-                  ) : (
-                    <>
-                      <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/50" />
-                      <div className="absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-white/40" />
-                      <ProductIcon name={p.icon} />
-                    </>
-                  )}
+        <Reveal className="mt-12">
+          <div
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Katalog produk Aisyah Gym"
+            tabIndex={0}
+            onKeyDown={handleKeyDown}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            className="-my-4 overflow-hidden px-0 py-4 outline-none focus-visible:ring-2 focus-visible:ring-pink/50"
+          >
+            <div
+              className="-mx-3 flex transition-transform duration-500 ease-out"
+              style={{ transform: `translateX(-${(clampedIndex * 100) / visibleCount}%)` }}
+            >
+              {list.map((p) => (
+                <div key={p.id} className="w-full shrink-0 px-3 sm:w-1/2 lg:w-1/3">
+                  <article className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-[0_20px_40px_-32px_rgba(46,14,34,.5)] transition duration-500 hover:-translate-y-2 hover:shadow-[0_34px_60px_-32px_rgba(46,14,34,.55)]">
+                    <div className={`relative grid h-60 place-items-center overflow-hidden ${p.accent}`}>
+                      {p.badge && (
+                        <span className="absolute left-4 top-4 z-10 rounded-full bg-white/90 px-3 py-1 text-[11px] font-bold text-maroon-900 shadow-sm backdrop-blur">
+                          {p.badge}
+                        </span>
+                      )}
+                      {p.image ? (
+                        <img src={p.image} alt={p.name} className="h-full w-full object-contain p-6 transition duration-700 group-hover:scale-105" />
+                      ) : (
+                        <>
+                          <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/50" />
+                          <div className="absolute -bottom-12 -left-8 h-32 w-32 rounded-full bg-white/40" />
+                          <ProductIcon name={p.icon} />
+                        </>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col p-6">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-pink">{p.category}</p>
+                        {p.price && <p className="text-sm font-extrabold text-maroon-900">{rupiah(p.price)}</p>}
+                      </div>
+                      <h3 className="mt-2 text-lg font-bold text-maroon-900">{p.name}</h3>
+                      <p className="mt-2 flex-1 text-sm leading-relaxed text-maroon-900/55">{p.desc}</p>
+                      <a
+                        href={waLink(`Halo Aisyah Gym, saya mau tanya ketersediaan ${p.name}.`)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-maroon-800 px-5 py-3 text-sm font-semibold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-pink"
+                      >
+                        <MessageCircle className="h-4 w-4" /> Beli via WhatsApp
+                      </a>
+                    </div>
+                  </article>
                 </div>
-                <div className="flex flex-1 flex-col p-6">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-pink">{p.category}</p>
-                  <h3 className="mt-2 text-lg font-bold text-maroon-900">{p.name}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-maroon-900/55">{p.desc}</p>
-                  <a
-                    href={waLink(`Halo Aisyah Gym, saya mau tanya ketersediaan ${p.name}.`)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-maroon-800 px-5 py-3 text-sm font-semibold text-white transition duration-300 hover:bg-pink hover:-translate-y-0.5"
-                  >
-                    <MessageCircle className="h-4 w-4" /> Beli via WhatsApp
-                  </a>
-                </div>
-              </article>
-            </Reveal>
-          ))}
-        </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col items-center justify-between gap-4 sm:flex-row">
+            <p className="text-xs font-medium text-maroon-900/55">
+              Menampilkan {rangeStart}–{rangeEnd} dari {list.length} produk
+            </p>
+            {maxIndex > 0 && (
+              <div className="flex items-center gap-2" aria-label="Navigasi halaman katalog">
+                {Array.from({ length: maxIndex + 1 }, (_, i) => {
+                  const active = i === clampedIndex
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setIndex(i)}
+                      aria-label={`Lihat slide ${i + 1}`}
+                      aria-current={active ? 'true' : undefined}
+                      className={`h-2.5 rounded-full transition-all duration-300 ${
+                        active ? 'w-7 bg-pink' : 'w-2.5 bg-maroon-900/20 hover:bg-maroon-900/40'
+                      }`}
+                    />
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </Reveal>
       </div>
     </section>
   )

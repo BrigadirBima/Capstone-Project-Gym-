@@ -12,7 +12,7 @@ npm run build    # production build -> dist/
 ```
 
 ## Akun demo
-- Member: `demo` / `demo1234`, atau `ayu.lestari` / `member123` (saldo token PT 5)
+- Member (login pakai nomor HP): `081200000001` / `demo1234`, atau `082140981123` / `member123` (Ayu Lestari, saldo token PT 5)
 - Admin: `/admin/login` dengan `admin` / `admin123`
 
 ## Rute

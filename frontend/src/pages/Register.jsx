@@ -3,8 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import AuthLayout from '../components/AuthLayout.jsx'
 import { useApp } from '../context/AppContext.jsx'
+import { isValidPhone } from '../lib/data.js'
 
-const emptyForm = { name: '', username: '', phone: '', password: '', confirm: '' }
+const emptyForm = { name: '', phone: '', password: '', confirm: '' }
 
 export default function Register() {
   const { register, toast } = useApp()
@@ -26,8 +27,7 @@ export default function Register() {
   const validate = () => {
     const e = {}
     if (form.name.trim().length < 3) e.name = 'Nama minimal 3 karakter.'
-    if (!/^[a-zA-Z0-9_.]{4,20}$/.test(form.username.trim())) e.username = 'Gunakan 4–20 karakter (huruf, angka, titik, atau garis bawah).'
-    if (!/^(\+?62|0)8[0-9]{7,11}$/.test(form.phone.replace(/[\s-]/g, ''))) e.phone = 'Masukkan nomor WhatsApp yang valid.'
+    if (!isValidPhone(form.phone)) e.phone = 'Masukkan nomor WhatsApp yang valid.'
     if (form.password.length < 8) e.password = 'Password minimal 8 karakter.'
     if (form.confirm !== form.password) e.confirm = 'Konfirmasi password belum sama.'
     setErrors(e)
@@ -69,8 +69,8 @@ export default function Register() {
     <AuthLayout title="Daftar Member" subtitle="Buat akun untuk booking Personal Trainer dan membeli membership." swap>
       <form onSubmit={submit} noValidate className="space-y-4">
         {field('name', 'Nama lengkap', { placeholder: 'Nama sesuai KTP', autoComplete: 'name' })}
-        {field('username', 'Username', { placeholder: 'contoh: aisyah.fit', autoComplete: 'username' })}
-        {field('phone', 'Nomor WhatsApp', { placeholder: '08xxxxxxxxxx', inputMode: 'tel', autoComplete: 'tel' })}
+        {field('phone', 'Nomor WhatsApp', { type: 'tel', placeholder: '08xxxxxxxxxx', inputMode: 'tel', autoComplete: 'tel' })}
+        <p className="-mt-2 text-[11px] text-maroon-900/50">Nomor ini dipakai untuk login dan menerima pengingat membership.</p>
 
         <div>
           <label htmlFor="password" className="mb-2 block text-xs font-semibold text-maroon-900/70">Password</label>

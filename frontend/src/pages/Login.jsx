@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
 import AuthLayout from '../components/AuthLayout.jsx'
 import { useApp } from '../context/AppContext.jsx'
+import { isValidPhone } from '../lib/data.js'
 
 export default function Login() {
   const { login, toast } = useApp()
@@ -10,7 +11,7 @@ export default function Login() {
   const location = useLocation()
   const from = location.state?.from || '/member'
 
-  const [username, setUsername] = useState('')
+  const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -18,14 +19,18 @@ export default function Login() {
 
   const submit = (e) => {
     e.preventDefault()
-    if (!username.trim() || !password) {
-      setError('Username dan password wajib diisi.')
+    if (!phone.trim() || !password) {
+      setError('Nomor HP dan password wajib diisi.')
+      return
+    }
+    if (!isValidPhone(phone)) {
+      setError('Masukkan nomor HP yang valid, contoh: 081234567890.')
       return
     }
     setError('')
     setLoading(true)
     setTimeout(() => {
-      const res = login(username, password)
+      const res = login(phone, password)
       setLoading(false)
       if (!res.ok) {
         setError(res.error)
@@ -43,14 +48,16 @@ export default function Login() {
     >
       <form onSubmit={submit} noValidate className="space-y-5">
         <div>
-          <label htmlFor="username" className="mb-2 block text-xs font-semibold text-maroon-900/70">Username</label>
+          <label htmlFor="phone" className="mb-2 block text-xs font-semibold text-maroon-900/70">Nomor HP / WhatsApp</label>
           <input
-            id="username"
+            id="phone"
+            type="tel"
+            inputMode="tel"
             className="input"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="username"
-            placeholder="contoh: demo"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            autoComplete="tel"
+            placeholder="08xxxxxxxxxx"
           />
         </div>
         <div>
@@ -95,7 +102,7 @@ export default function Login() {
           </Link>
         </p>
         <p className="rounded-xl bg-blush px-4 py-3 text-xs text-maroon-900/65">
-          Coba akun demo: <b className="text-maroon-900">demo</b> / <b className="text-maroon-900">demo1234</b>
+          Coba akun demo: <b className="text-maroon-900">081200000001</b> / <b className="text-maroon-900">demo1234</b>
         </p>
       </div>
     </AuthLayout>

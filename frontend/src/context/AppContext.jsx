@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { ADMIN_ACCOUNT, seedPlans, seedRecords, seedTrainers, seedUsers } from '../lib/seed.js'
-import { addMinutes } from '../lib/data.js'
+import { addMinutes, normalizePhone } from '../lib/data.js'
 
 // Satu store untuk member & admin. Disimpan di localStorage dan disinkronkan antar tab.
 const KEY = 'aisyah-gym-v2'
@@ -103,10 +103,12 @@ export function AppProvider({ children }) {
   )
 
   // ---------- member auth ----------
+  // Login member memakai nomor HP + password. `username` tetap dipakai sebagai ID internal.
   const login = useCallback(
-    (username, password) => {
-      const u = state.users.find((x) => x.username.toLowerCase() === username.trim().toLowerCase())
-      if (!u) return { ok: false, error: 'Akun tidak ditemukan. Silakan daftar member dulu.' }
+    (phone, password) => {
+      const target = normalizePhone(phone)
+      const u = state.users.find((x) => normalizePhone(x.phone) === target)
+      if (!u) return { ok: false, error: 'Nomor HP belum terdaftar. Silakan daftar member dulu.' }
       if (u.password !== password) return { ok: false, error: 'Password yang kamu masukkan salah.' }
       setState((s) => ({ ...s, session: u.username }))
       return { ok: true }
@@ -115,14 +117,17 @@ export function AppProvider({ children }) {
   )
 
   const register = useCallback(
-    ({ name, username, phone, password }) => {
-      const key = username.trim().toLowerCase()
-      if (state.users.some((x) => x.username.toLowerCase() === key)) {
-        return { ok: false, error: 'Username sudah dipakai. Coba username lain.' }
+    ({ name, phone, password }) => {
+      const cleanPhone = normalizePhone(phone)
+      if (state.users.some((x) => normalizePhone(x.phone) === cleanPhone)) {
+        return { ok: false, error: 'Nomor HP sudah terdaftar. Silakan login.' }
       }
+      // ID internal dibuat otomatis dari nomor HP (tidak ditampilkan ke member)
+      let key = `m${cleanPhone}`
+      while (state.users.some((x) => x.username === key)) key = `${key}_`
       setState((s) => ({
         ...s,
-        users: [...s.users, { username: key, password, name: name.trim(), phone: phone.trim(), createdAt: new Date().toISOString() }],
+        users: [...s.users, { username: key, password, name: name.trim(), phone: cleanPhone, createdAt: new Date().toISOString() }],
         records: { ...s.records, [key]: emptyRecord() },
         session: key,
       }))

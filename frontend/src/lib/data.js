@@ -27,6 +27,13 @@ export const images = { heroGym, strengthImg, supplementsImg, facilityImg, evowh
 export const rupiah = (n) =>
   'Rp' + Number(n).toLocaleString('id-ID').replace(/,/g, '.')
 
+// Samakan format nomor HP: hapus spasi/strip, ubah +62 / 62 menjadi 0
+export const normalizePhone = (phone = '') => {
+  const digits = String(phone).replace(/[^\d+]/g, '').replace(/^\+/, '')
+  return digits.startsWith('62') ? `0${digits.slice(2)}` : digits
+}
+export const isValidPhone = (phone) => /^08[0-9]{7,11}$/.test(normalizePhone(phone))
+
 export const waLink = (message) =>
   `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(message)}`
 
@@ -147,25 +154,117 @@ export const products = [
     id: 'evowhey',
     category: 'Suplemen',
     name: 'Evowhey Chocolate Hazelnut',
-    desc: 'Protein whey dengan rasa cokelat hazelnut untuk mendukung pemulihan otot.',
+    price: 265000,
+    badge: 'Terlaris',
+    desc: 'Protein whey dengan rasa cokelat hazelnut untuk mendukung pemulihan otot setelah latihan.',
     image: evowheyImg,
     accent: 'bg-pink-100',
+  },
+  {
+    id: 'creatine-pure',
+    category: 'Suplemen',
+    name: 'Pure Creatine Monohydrate',
+    price: 210000,
+    badge: 'Favorit Member',
+    desc: 'Mendukung tenaga dan performa saat sesi strength training agar progres beban makin stabil.',
+    icon: 'Flame',
+    accent: 'bg-maroon-900/5',
+  },
+  {
+    id: 'bcaa-berry',
+    category: 'Suplemen',
+    name: 'BCAA Hydration Berry',
+    price: 175000,
+    desc: 'Minuman asam amino rasa beri segar untuk menjaga hidrasi dan mengurangi pegal otot.',
+    icon: 'CupSoda',
+    accent: 'bg-pink-50',
+  },
+  {
+    id: 'collagen-glow',
+    category: 'Suplemen',
+    name: 'Collagen Peptide Drink',
+    price: 230000,
+    badge: 'Baru',
+    desc: 'Suplemen kolagen praktis untuk menunjang kesehatan sendi, kulit, dan pemulihan aktif.',
+    icon: 'Sparkles',
+    accent: 'bg-mint-50',
   },
   {
     id: 'vitamin',
     category: 'Vitamin',
     name: 'NatureBell Vitamin D3 + K2',
-    desc: 'Vitamin harian untuk dukungan tulang dan daya tahan tubuh.',
+    price: 165000,
+    badge: 'Terlaris',
+    desc: 'Vitamin harian untuk dukungan tulang, penyerapan kalsium, dan daya tahan tubuh.',
     icon: 'Pill',
     accent: 'bg-mint-50',
   },
   {
+    id: 'multivitamin-active',
+    category: 'Vitamin',
+    name: 'Active Women Multivitamin',
+    price: 145000,
+    desc: 'Kombinasi vitamin B-complex, zat besi, dan zinc untuk menjaga energi sepanjang hari.',
+    icon: 'HeartPulse',
+    accent: 'bg-pink-50',
+  },
+  {
+    id: 'electrolyte-plus',
+    category: 'Vitamin',
+    name: 'Electrolyte & Magnesium Plus',
+    price: 120000,
+    badge: 'Favorit Member',
+    desc: 'Membantu menggantikan mineral tubuh yang hilang lewat keringat serta mencegah kram otot.',
+    icon: 'Droplets',
+    accent: 'bg-maroon-900/5',
+  },
+  {
+    id: 'omega-balance',
+    category: 'Vitamin',
+    name: 'Omega-3 Daily Balance',
+    price: 155000,
+    desc: 'Mendukung kesehatan jantung, fokus latihan, dan pemulihan ringan pasca sesi cardio.',
+    icon: 'ShieldCheck',
+    accent: 'bg-pink-100',
+  },
+  {
     id: 'perlengkapan',
     category: 'Perlengkapan',
-    name: 'Workout Essentials',
-    desc: 'Perlengkapan pendukung aktivitas gym sehari-hari.',
+    name: 'Workout Essentials Set',
+    price: 135000,
+    badge: 'Hemat',
+    desc: 'Paket perlengkapan gym harian berisi handuk microfiber, strap pergelangan, dan pouch.',
     icon: 'Dumbbell',
     accent: 'bg-maroon-900/5',
+  },
+  {
+    id: 'resistance-band',
+    category: 'Perlengkapan',
+    name: 'Fabric Resistance Band Set',
+    price: 115000,
+    badge: 'Terlaris',
+    desc: 'Set 3 tingkat resistensi berbahan kain anti-slip untuk pemanasan dan latihan lower body.',
+    icon: 'Sparkles',
+    accent: 'bg-pink-100',
+  },
+  {
+    id: 'shaker-bottle',
+    category: 'Perlengkapan',
+    name: 'Aisyah Gym Tumbler & Shaker',
+    price: 89000,
+    desc: 'Botol minum BPA-free 700 ml dengan bola pengaduk anti-gumpal untuk shake atau air dingin.',
+    icon: 'CupSoda',
+    accent: 'bg-mint-50',
+  },
+  {
+    id: 'gym-tote',
+    category: 'Perlengkapan',
+    name: 'Sporty Hijab & Gym Tote',
+    price: 179000,
+    badge: 'Baru',
+    desc: 'Tas gym ringan dengan kompartemen sepatu terpisah dan pouch khusus perlengkapan pribadi.',
+    icon: 'ShoppingBag',
+    accent: 'bg-pink-50',
   },
 ]
 

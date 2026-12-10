@@ -242,7 +242,7 @@ export function MembersPage() {
       <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div className="relative w-full xl:max-w-sm">
           <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-maroon-900/40" />
-          <input className="input pl-11" placeholder="Cari nama, HP, atau username" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input pl-11" placeholder="Cari nama atau nomor HP" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Segmented
           value={filter}
@@ -294,7 +294,7 @@ export function MembersPage() {
         {sel && (
           <div className="space-y-6">
             <div>
-              <p className="text-xs text-maroon-900/50">@{sel.u.username} • {sel.u.phone}</p>
+              <p className="text-xs text-maroon-900/50">{sel.u.phone}</p>
               <div className="mt-3 flex flex-wrap gap-2"><Badge tone={memberTone[sel.st.key]}>{sel.st.label}</Badge><Badge tone={riskTone[sel.risk.level]}>Risiko {sel.risk.level}</Badge></div>
             </div>
 
