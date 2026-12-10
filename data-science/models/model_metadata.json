@@ -1,0 +1,62 @@
+{
+  "model_version": "aisyah-gym-risk-v2.0",
+  "experiment_id": "XGBoost | Tuned (CV)",
+  "algorithm": "XGBoost",
+  "uses_feature_engineering": true,
+  "uses_smote": false,
+  "seed": 42,
+  "trained_at": "2026-12-05T16:25:58Z",
+  "input_features": [
+    "days_to_expiry",
+    "plan_price",
+    "plan_pt_quota",
+    "renewal_count",
+    "previous_late_renewal_count",
+    "avg_renewal_gap_days",
+    "failed_or_expired_orders_count",
+    "pt_topup_count",
+    "pt_sessions_completed_cycle",
+    "pt_noshow_or_cancel_count",
+    "pt_noshow_or_cancel_rate",
+    "remaining_pt_tokens",
+    "past_gym_daily_count",
+    "plan_category",
+    "payment_method"
+  ],
+  "risk_level_enum": [
+    "RENDAH",
+    "SEDANG",
+    "TINGGI"
+  ],
+  "binary_threshold": 0.5,
+  "risk_tier_thresholds": {
+    "low_max": 0.35,
+    "medium_max": 0.65
+  },
+  "metrics_val": {
+    "macro_f1": 0.6513,
+    "pos_f1": 0.5566,
+    "precision_pos": 0.4876,
+    "recall_pos": 0.6484,
+    "roc_auc": 0.723,
+    "pr_auc": 0.5396,
+    "accuracy": 0.677
+  },
+  "metrics_test": {
+    "macro_f1": 0.5575,
+    "pos_f1": 0.4867,
+    "precision_pos": 0.4015,
+    "recall_pos": 0.618,
+    "roc_auc": 0.6258,
+    "pr_auc": 0.4386,
+    "accuracy": 0.5688
+  },
+  "dataset_splits": {
+    "train_rows": 1338,
+    "train_users": 389,
+    "val_rows": 291,
+    "val_users": 83,
+    "test_rows": 269,
+    "test_users": 80
+  }
+}
