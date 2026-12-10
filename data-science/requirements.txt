@@ -1,7 +1,10 @@
-pandas
+# Dependencies used by the Aisyah GYM Data Science notebooks
 numpy
+pandas
 matplotlib
 seaborn
 scikit-learn
-jupyter
-ipykernel
+Faker
+joblib
+xgboost
+imbalanced-learn
