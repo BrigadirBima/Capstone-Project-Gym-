@@ -121,7 +121,7 @@ export const getAvailableTrainers = async (dateStr) => {
     throw new AppError('Tanggal tidak valid', 400);
   }
 
-  const dayOfWeek = parsedDate.getUTCDay(); // 0 = Minggu .. 6 = Sabtu
+  const dayOfWeek = parsedDate.getUTCDay() || 7; // ISO: 1 = Senin .. 7 = Minggu
   const [schedules, bookedSlots] = await Promise.all([
     trainersRepo.findActiveSchedulesByDay(dayOfWeek),
     trainersRepo.findBookedSlotsByDate(dateStr),

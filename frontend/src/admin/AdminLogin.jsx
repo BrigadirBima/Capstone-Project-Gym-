@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, Navigate } from 'react-router-dom'
 import { Loader2, AlertCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { images } from '../lib/data.js'
+import { images, isStrict62Phone } from '../lib/data.js'
 
 // Layout split yang sama dengan halaman login member
 export default function AdminLogin() {
@@ -18,18 +18,18 @@ export default function AdminLogin() {
 
   if (admin) return <Navigate to="/admin" replace />
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    if (!id.trim() || !pw) return setError('Username dan password admin wajib diisi.')
+    const cleaned = id.replace(/\D/g, '')
+    if (!cleaned || !pw) return setError('Nomor HP dan password admin wajib diisi.')
+    if (!isStrict62Phone(cleaned)) return setError('Nomor HP admin wajib menggunakan format 62 (contoh: 628000009001).')
     setError('')
     setLoading(true)
-    setTimeout(() => {
-      const res = adminLogin(id, pw)
-      setLoading(false)
-      if (!res.ok) return setError(res.error)
-      toast('Login admin berhasil.', 'success')
-      navigate(from, { replace: true })
-    }, 600)
+    const res = await adminLogin(cleaned, pw)
+    setLoading(false)
+    if (!res.ok) return setError(res.error)
+    toast('Login admin berhasil.', 'success')
+    navigate(from, { replace: true })
   }
 
   return (
@@ -58,7 +58,7 @@ export default function AdminLogin() {
               <li>Setiap penyesuaian token tercatat</li>
             </ul>
           </div>
-          <p className="relative text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50">Akun demo: admin / admin123</p>
+          <p className="relative text-[10px] font-semibold uppercase tracking-[0.2em] text-white/50">Akses khusus role ADMIN</p>
         </aside>
 
         <section className="flex flex-col justify-center p-7 sm:p-10 md:p-14">
@@ -68,8 +68,8 @@ export default function AdminLogin() {
             <p className="mt-2 text-sm text-maroon-900/55">Gunakan akun admin untuk mengakses dashboard operasional.</p>
             <form onSubmit={submit} noValidate className="mt-8 space-y-5">
               <div>
-                <label htmlFor="aid" className="mb-2 block text-xs font-semibold text-maroon-900/70">Username admin</label>
-                <input id="aid" className="input" value={id} onChange={(e) => setId(e.target.value)} placeholder="admin" autoComplete="username" />
+                <label htmlFor="aid" className="mb-2 block text-xs font-semibold text-maroon-900/70">Nomor HP Admin (format 62)</label>
+                <input id="aid" type="tel" inputMode="tel" className="input" value={id} onChange={(e) => setId(e.target.value.replace(/\D/g, ''))} placeholder="628xxxxxxxxxx" autoComplete="tel" />
               </div>
               <div>
                 <label htmlFor="apw" className="mb-2 block text-xs font-semibold text-maroon-900/70">Kata sandi</label>

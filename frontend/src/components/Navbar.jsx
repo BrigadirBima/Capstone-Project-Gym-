@@ -27,7 +27,7 @@ export default function Navbar() {
   // sorot menu sesuai section yang sedang terlihat saat digulir
   useEffect(() => {
     if (location.pathname !== '/') return
-    const ids = [...(user ? ['member'] : []), ...links.filter((l) => !(user && l.id === 'jadwal')).map((l) => l.id)]
+    const ids = [...(user ? ['member'] : []), ...links.map((l) => l.id)]
     const els = ids.map((id) => document.getElementById(id)).filter(Boolean)
     const io = new IntersectionObserver(
       (entries) => entries.forEach((e) => e.isIntersecting && setActiveId(e.target.id)),
@@ -80,7 +80,7 @@ export default function Navbar() {
         <Logo />
 
         <nav className="hidden items-center gap-9 md:flex" aria-label="Navigasi utama">
-          {links.filter((l) => !(user && l.id === 'jadwal')).map((l) => {
+          {links.map((l) => {
             const on = location.pathname === '/' && activeId === (l.id === 'top' && user ? 'member' : l.id)
             return (
               <Link
@@ -164,7 +164,7 @@ export default function Navbar() {
         }`}
       >
         <nav className="flex flex-col gap-1 px-5 py-4">
-          {links.filter((l) => !(user && l.id === 'jadwal')).map((l) => (
+          {links.map((l) => (
             <Link key={l.label} to={hrefFor(l)} className="rounded-xl px-3 py-3 text-sm font-semibold text-maroon-900 transition hover:bg-pink-50 hover:text-pink">
               {l.label}
             </Link>

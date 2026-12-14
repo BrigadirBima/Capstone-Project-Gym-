@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, Download, Pencil, Plus, Check, X, Loader2 } from 'lucide-react'
+import { Search, Download, Pencil, Plus, Check, Loader2 } from 'lucide-react'
 import Modal from '../components/Modal.jsx'
 import { useApp } from '../context/AppContext.jsx'
+import { getAdminToken, tokensApi } from '../lib/api.js'
 import { rupiah, todayISO, addDays } from '../lib/data.js'
-import { memberState, riskOf, buildDaySlots, STATUS_LABEL } from '../lib/schedule.js'
+import { memberState, riskOf, STATUS_LABEL } from '../lib/schedule.js'
 import { Badge, Stat, PageHead, Segmented, Toggle, Field, Empty, Drawer, BarChart, Donut, fmtD, fmtDT, memberTone, bookingTone, riskTone, payTone } from './AdminUi.jsx'
 
 const EMPTY_REC = { membership: null, ptTokens: 0, bookings: [], payments: [] }
@@ -16,14 +17,13 @@ function useMemberRows() {
     () =>
       db.users.map((u) => {
         const rec = { ...EMPTY_REC, ...(db.records[u.username] || {}) }
-        return { u, rec, st: memberState(rec), risk: riskOf(rec) }
+        return { u, rec, st: memberState(rec), risk: rec.risk || riskOf(rec) }
       }),
     [db],
   )
 }
 
-const allPayments = (db) =>
-  db.users.flatMap((u) => (db.records[u.username]?.payments || []).map((p) => ({ ...p, username: u.username, memberName: u.name })))
+const allPayments = (db) => db.orders || []
 
 const monthOf = (iso) => iso.slice(0, 7)
 
@@ -192,7 +192,7 @@ export function DashboardPage() {
 
 // =============== MEMBER & TOKEN ===============
 export function MembersPage() {
-  const { adjustToken, admin, toast, allBookings, db } = useApp()
+  const { adjustToken, toggleUserStatus, toast, allBookings, db } = useApp()
   const rows = useMemberRows()
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState(params.get('q') || '')
@@ -201,7 +201,31 @@ export function MembersPage() {
   const [selected, setSelected] = useState(null)
   const [open, setOpen] = useState(false)
   const [delta, setDelta] = useState(1)
-  const [reason, setReason] = useState('Koreksi manual')
+  const [tokenType, setTokenType] = useState('PT_SESSION')
+  const [selAdjust, setSelAdjust] = useState([])
+  const [busyAdj, setBusyAdj] = useState(false)
+
+  useEffect(() => {
+    if (!open || !selected) {
+      setSelAdjust([])
+      return
+    }
+    const token = getAdminToken()
+    if (!token) return
+    tokensApi
+      .getUserWallet(token, selected)
+      .then((res) => {
+        const txs = (res?.transactions || []).slice(0, 6).map((t) => ({
+          id: t.id,
+          delta: t.change_amount,
+          reason: t.reason,
+          by: t.reference_type || 'SYSTEM',
+          at: t.created_at,
+        }))
+        setSelAdjust(txs)
+      })
+      .catch(() => setSelAdjust([]))
+  }, [open, selected, db.users])
 
   const changeFilter = (v) => {
     setFilter(v)
@@ -217,15 +241,18 @@ export function MembersPage() {
       return (va > vb ? 1 : va < vb ? -1 : 0) * sort.dir
     })
   const sel = rows.find((r) => r.u.username === selected)
-  const selAdjust = db.adjustments.filter((a) => a.username === selected).slice(0, 6)
-  const selBookings = allBookings.filter((b) => b.username === selected).slice(0, 6)
+  const selBookings = allBookings.filter((b) => String(b.userId) === String(selected)).slice(0, 6)
 
   const openRow = (u) => { setSelected(u); setOpen(true) }
-  const apply = () => {
-    if (!delta) return
-    adjustToken(selected, delta, reason, admin.name)
-    toast(`Token ${sel.u.name} ${delta > 0 ? 'ditambah' : 'dikurangi'} ${Math.abs(delta)}.`, 'success')
-    setDelta(1)
+  const apply = async () => {
+    if (!delta || !sel) return
+    setBusyAdj(true)
+    const res = await adjustToken(sel.u.id, delta, tokenType)
+    setBusyAdj(false)
+    if (res?.ok) {
+      toast(`Token ${tokenType === 'GYM_DAILY' ? 'Harian' : 'PT'} ${sel.u.name} ${delta > 0 ? 'ditambah' : 'dikurangi'} ${Math.abs(delta)}.`, 'success')
+      setDelta(1)
+    }
   }
   const Th = ({ k, children, className = '' }) => (
     <th className={`px-3 py-3 font-semibold ${className}`}>
@@ -293,9 +320,23 @@ export function MembersPage() {
       <Drawer open={open} onClose={() => setOpen(false)} title={sel ? sel.u.name : 'Detail member'}>
         {sel && (
           <div className="space-y-6">
-            <div>
-              <p className="text-xs text-maroon-900/50">{sel.u.phone}</p>
-              <div className="mt-3 flex flex-wrap gap-2"><Badge tone={memberTone[sel.st.key]}>{sel.st.label}</Badge><Badge tone={riskTone[sel.risk.level]}>Risiko {sel.risk.level}</Badge></div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs text-maroon-900/50">{sel.u.phone}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Badge tone={memberTone[sel.st.key]}>{sel.st.label}</Badge>
+                  <Badge tone={riskTone[sel.risk.level]}>Risiko {sel.risk.level}</Badge>
+                  <Badge tone={sel.u.isActive ? 'mint' : 'red'}>{sel.u.isActive ? 'Akun Aktif' : 'Nonaktif'}</Badge>
+                </div>
+              </div>
+              <Toggle
+                checked={sel.u.isActive}
+                onChange={async (next) => {
+                  const r = await toggleUserStatus(sel.u.id, next)
+                  if (r?.ok) toast(`Akun ${sel.u.name} ${next ? 'diaktifkan' : 'dinonaktifkan'}.`, 'success')
+                }}
+                label={`Aktifkan akun ${sel.u.name}`}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -305,18 +346,17 @@ export function MembersPage() {
             </div>
 
             <div className="space-y-3 rounded-2xl border border-maroon-900/10 p-4">
-              <p className="text-sm font-semibold">Penyesuaian token PT</p>
+              <p className="text-sm font-semibold">Penyesuaian saldo token</p>
+              <select className="input" value={tokenType} onChange={(e) => setTokenType(e.target.value)}>
+                <option value="PT_SESSION">Token Private PT (PT_SESSION)</option>
+                <option value="GYM_DAILY">Token Gym Harian (GYM_DAILY)</option>
+              </select>
               <div className="flex items-center gap-2">
                 <button onClick={() => setDelta((d) => d - 1)} className="grid h-10 w-10 place-items-center rounded-full border border-maroon-900/15 font-bold transition hover:border-pink hover:text-pink">−</button>
                 <input type="number" value={delta} onChange={(e) => setDelta(Number(e.target.value) || 0)} className="input text-center font-bold" />
                 <button onClick={() => setDelta((d) => d + 1)} className="grid h-10 w-10 place-items-center rounded-full border border-maroon-900/15 font-bold transition hover:border-pink hover:text-pink">+</button>
               </div>
-              <select className="input" value={reason} onChange={(e) => setReason(e.target.value)}>
-                <option>Koreksi manual</option>
-                <option>Kompensasi sesi dibatalkan</option>
-                <option>Promo member</option>
-              </select>
-              <button onClick={apply} disabled={!delta} className="btn-dark w-full">Simpan penyesuaian</button>
+              <button onClick={apply} disabled={!delta || busyAdj} className="btn-dark w-full">{busyAdj ? 'Menyimpan…' : 'Simpan penyesuaian'}</button>
             </div>
 
             <div>
@@ -371,10 +411,11 @@ export function PlansPage() {
 
   const openEdit = (p) => { setDraft({ ...p }); setIsNew(false) }
   const openNew = () => { setDraft(blankPlan(cat)); setIsNew(true) }
-  const save = (e) => {
+  const save = async (e) => {
     e.preventDefault()
     if (!draft.name.trim() || Number(draft.price) <= 0) return toast('Nama dan harga paket wajib diisi.', 'warning')
-    savePlan({ ...draft, price: Number(draft.price), durationDays: Number(draft.durationDays), ptSessions: Number(draft.ptSessions), gymDailyTokens: Number(draft.gymDailyTokens) })
+    const res = await savePlan({ ...draft, price: Number(draft.price), durationDays: Number(draft.durationDays), ptSessions: Number(draft.ptSessions), gymDailyTokens: Number(draft.gymDailyTokens) }, isNew)
+    if (!res?.ok) return
     toast(isNew ? 'Paket baru ditambahkan.' : 'Perubahan paket disimpan.', 'success')
     setDraft(null)
   }
@@ -393,7 +434,7 @@ export function PlansPage() {
           <div key={p.id} className={`card flex flex-col p-6 transition ${p.featured ? 'ring-2 ring-pink' : ''} ${!p.active ? 'opacity-60' : ''}`}>
             <div className="flex items-start justify-between gap-3">
               <Badge tone={p.category === 'PT_TOPUP' ? 'blue' : p.category === 'GYM_REGULER' ? 'gray' : 'pink'}>{p.category}</Badge>
-              <Toggle checked={p.active} onChange={() => togglePlan(p.id)} label={`Tampilkan ${p.name}`} />
+              <Toggle checked={p.active} onChange={() => togglePlan(p)} label={`Tampilkan ${p.name}`} />
             </div>
             <p className="mt-4 text-lg font-bold">{p.name}</p>
             <p className="mt-1 text-2xl font-black">{rupiah(p.price)} {p.unit && <span className="text-xs font-semibold text-maroon-900/50">{p.unit}</span>}</p>
@@ -435,25 +476,57 @@ export function PlansPage() {
 }
 
 // =============== TRAINER & JADWAL ===============
+const DAY_NAMES = { 1: 'Senin', 2: 'Selasa', 3: 'Rabu', 4: 'Kamis', 5: 'Jumat', 6: 'Sabtu', 7: 'Minggu' }
+
 export function TrainersPage() {
-  const { trainers, setTrainerActive, setSlotActive, addSlot, toast } = useApp()
+  const { trainers, createTrainer, setTrainerActive, setSlotActive, addSlot, toast } = useApp()
   const [selId, setSelId] = useState(trainers[0]?.id)
+  const [dayOfWeek, setDayOfWeek] = useState(1)
   const [time, setTime] = useState('10:00')
-  const [focus, setFocus] = useState('')
+  const [showNew, setShowNew] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newPhone, setNewPhone] = useState('')
+  const [busyTrainer, setBusyTrainer] = useState(false)
   const t = trainers.find((x) => x.id === selId) || trainers[0]
 
-  const add = (e) => {
+  const add = async (e) => {
     e.preventDefault()
-    if (!focus.trim()) return toast('Isi fokus latihan untuk slot baru.', 'warning')
-    if (t.slots.some((s) => s.time === time)) return toast('Jam tersebut sudah ada.', 'warning')
-    addSlot(t.id, time, focus.trim())
-    setFocus('')
-    toast('Slot baru ditambahkan.', 'success')
+    const res = await addSlot(t.id, dayOfWeek, time)
+    if (res?.ok) toast('Slot baru ditambahkan.', 'success')
+  }
+
+  const submitTrainer = async (e) => {
+    e.preventDefault()
+    if (newName.trim().length < 2 || newPhone.replace(/\D/g, '').length < 10) {
+      return toast('Isi nama trainer dan nomor HP valid (min. 10 digit).', 'warning')
+    }
+    setBusyTrainer(true)
+    const res = await createTrainer({ name: newName, phone: newPhone })
+    setBusyTrainer(false)
+    if (res?.ok) {
+      toast('Trainer baru berhasil ditambahkan.', 'success')
+      setNewName('')
+      setNewPhone('')
+      setShowNew(false)
+    }
   }
 
   return (
     <div className="space-y-6">
-      <PageHead code="UC-ADM-05 · Trainer & Jadwal" title="Kelola Trainers & Jadwal Ketersediaan" desc="Aktifkan trainer dan atur slot mingguan. Slot yang dinonaktifkan langsung hilang dari jadwal member." />
+      <PageHead code="UC-ADM-05 · Trainer & Jadwal" title="Kelola Trainers & Jadwal Ketersediaan" desc="Aktifkan trainer dan atur slot mingguan. Slot yang dinonaktifkan langsung hilang dari jadwal member.">
+        <button onClick={() => setShowNew((s) => !s)} className="btn-pink !py-2.5"><Plus className="h-4 w-4" /> Tambah Trainer</button>
+      </PageHead>
+
+      {showNew && (
+        <form onSubmit={submitTrainer} className="card animate-fade-up grid gap-4 p-6 md:grid-cols-[1fr_1fr_auto] md:items-end">
+          <Field label="Nama trainer"><input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Contoh: Kak Sari" /></Field>
+          <Field label="Nomor HP / WhatsApp"><input className="input" type="tel" value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="628xxxxxxxxxx" /></Field>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setShowNew(false)} className="rounded-full px-4 py-2.5 text-sm font-semibold text-maroon-900/60 hover:bg-maroon-900/5">Batal</button>
+            <button type="submit" disabled={busyTrainer} className="btn-dark">{busyTrainer ? 'Menyimpan…' : 'Simpan Trainer'}</button>
+          </div>
+        </form>
+      )}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-3">
           <p className="text-sm font-semibold">Daftar personal trainer</p>
@@ -481,7 +554,7 @@ export function TrainersPage() {
                 {t.slots.map((s) => (
                   <div key={s.id} className="flex items-center justify-between gap-4 py-4">
                     <div>
-                      <p className="font-bold">{s.time}{s.end ? `–${s.end}` : ""} <span className="font-normal text-maroon-900/55">· 90 menit</span></p>
+                      <p className="font-bold">{DAY_NAMES[s.dayOfWeek] || `Hari ${s.dayOfWeek}`} · {s.time}{s.end ? `–${s.end}` : ''}</p>
                       <p className="text-xs text-maroon-900/55">{s.focus}</p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -491,10 +564,14 @@ export function TrainersPage() {
                   </div>
                 ))}
               </div>
-              <form onSubmit={add} className="mt-6 grid gap-3 rounded-2xl bg-blush p-4 md:grid-cols-[120px_1fr_auto] md:items-end">
-                <Field label="Jam"><input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
-                <Field label="Fokus latihan"><input className="input" value={focus} onChange={(e) => setFocus(e.target.value)} placeholder="Contoh: Mobility & Fitness" /></Field>
-                <button className="btn-dark"><Plus className="h-4 w-4" /> Tambah slot</button>
+              <form onSubmit={add} className="mt-6 grid gap-3 rounded-2xl bg-blush p-4 md:grid-cols-[160px_140px_auto] md:items-end">
+                <Field label="Hari">
+                  <select className="input" value={dayOfWeek} onChange={(e) => setDayOfWeek(Number(e.target.value))}>
+                    {Object.entries(DAY_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </Field>
+                <Field label="Jam mulai"><input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
+                <button className="btn-dark"><Plus className="h-4 w-4" /> Tambah slot (90m)</button>
               </form>
             </>
           )}
@@ -513,16 +590,16 @@ export function BookingsPage() {
   const [confirm, setConfirm] = useState(null)
 
   const list = allBookings
-    .filter((b) => b.date === date && (status === 'SEMUA' || b.status === status) && (trainer === 'SEMUA' || b.trainerId === trainer))
+    .filter((b) => b.date === date && (status === 'SEMUA' || b.status === status) && (trainer === 'SEMUA' || String(b.trainerId) === String(trainer)))
     .sort((a, b) => a.time.localeCompare(b.time))
 
-  const act = (b, next) => {
-    setBookingStatus(b.username, b.id, next)
-    toast(`Booking ${b.memberName} ➜ ${STATUS_LABEL[next]}`, next === 'COMPLETED' ? 'success' : 'default')
+  const act = async (b, next) => {
+    const res = await setBookingStatus(b.username, b.id, next)
+    if (res?.ok) toast(`Booking ${b.memberName} ➜ ${STATUS_LABEL[next]}`, next === 'COMPLETED' ? 'success' : 'default')
   }
-  const doCancel = () => {
-    setBookingStatus(confirm.username, confirm.id, 'CANCELLED')
-    toast(confirm.paidWith === 'Token PT' ? 'Booking dibatalkan, 1 token PT dikembalikan.' : 'Booking dibatalkan.', 'success')
+  const doCancel = async () => {
+    const res = await setBookingStatus(confirm.username, confirm.id, 'CANCELLED')
+    if (res?.ok) toast(confirm.paidWith === 'Token PT' ? 'Booking dibatalkan, 1 token PT dikembalikan.' : 'Booking dibatalkan.', 'success')
     setConfirm(null)
   }
 
@@ -615,15 +692,15 @@ export function PaymentsPage() {
   const total = paidMonth.reduce((s, p) => s + p.amount, 0)
   const picked = payments.find((p) => p.id === sel) || list[0]
 
-  const payload = picked && {
+  const webhookMatch = picked && (db.webhookLogs || []).find((w) => w.order_id === picked.id || w.gateway_ref === picked.orderId)
+  const payload = webhookMatch?.payload || (picked && {
     order_id: picked.orderId,
-    transaction_status: picked.status === 'PAID' ? 'settlement' : 'pending',
+    transaction_status: picked.status === 'PAID' ? 'settlement' : picked.status?.toLowerCase(),
     payment_type: picked.method,
     gross_amount: String(picked.amount),
-    custom_field1: picked.username,
     item_name: picked.label,
     transaction_time: picked.date,
-  }
+  })
 
   return (
     <div className="space-y-6">
@@ -669,19 +746,60 @@ export function PaymentsPage() {
 
 // =============== PENGINGAT WA & RISIKO ===============
 export function RemindersPage() {
-  const { db, markReminder, toast } = useApp()
+  const { db, markReminder, runRetentionPipeline, runPtReminderPipeline, checkAiHealth, toast } = useApp()
   const rows = useMemberRows()
   const needs = rows.filter((r) => r.st.key === 'AKAN_HABIS' || r.st.key === 'KEDALUWARSA')
   const [selU, setSelU] = useState(needs[0]?.u.username)
+  const [running, setRunning] = useState(false)
+  const [runningPt, setRunningPt] = useState(false)
+  const [aiStatus, setAiStatus] = useState(null)
   const sel = rows.find((r) => r.u.username === selU) || needs[0]
 
-  const message = sel && (sel.st.key === 'KEDALUWARSA'
+  const runPipeline = async () => {
+    setRunning(true)
+    const res = await runRetentionPipeline({ send_wa: true })
+    setRunning(false)
+    if (!res.ok) return toast(res.error, 'warning')
+    toast(`Pipeline retention selesai: ${res.data?.sent_count || 0} terkirim, ${res.data?.failed_count || 0} gagal.`, 'success')
+  }
+
+  const runPt = async () => {
+    setRunningPt(true)
+    const res = await runPtReminderPipeline({ send_wa: true })
+    setRunningPt(false)
+    if (!res.ok) return toast(res.error, 'warning')
+    toast(`Pengingat PT H-1 selesai: ${res.data?.sent_count || 0} terkirim, ${res.data?.failed_count || 0} gagal.`, 'success')
+  }
+
+  const checkAi = async () => {
+    const res = await checkAiHealth()
+    if (!res.ok) {
+      setAiStatus({ ok: false, label: 'Offline / Error' })
+      return toast(res.error, 'warning')
+    }
+    const ok = Boolean(res.data?.available || res.data?.healthy || res.data?.status === 'ok')
+    setAiStatus({ ok, label: ok ? 'AI Online' : 'Mode Fallback Lokal' })
+    toast(ok ? 'AI Service FastAPI aktif.' : 'AI Service tidak terjangkau, memakai fallback lokal.', ok ? 'success' : 'info')
+  }
+
+  const message = sel && (db.reminders[sel.u.username]?.message || (sel.st.key === 'KEDALUWARSA'
     ? `Halo ${sel.u.name}, membership Aisyah Gym kamu sudah berakhir pada ${fmtD(sel.rec.membership?.expiresAt)}. Yuk perpanjang biar bisa lanjut latihan dan booking PT lagi. Balas pesan ini atau buka aplikasi member ya!`
-    : `Halo ${sel.u.name}, masa aktif membership ${sel.rec.membership?.label} kamu tinggal ${sel.st.daysLeft} hari lagi (sampai ${fmtD(sel.rec.membership?.expiresAt)}). Yuk perpanjang sekarang supaya latihan tetap lancar.`)
+    : `Halo ${sel.u.name}, masa aktif membership ${sel.rec.membership?.label} kamu tinggal ${sel.st.daysLeft} hari lagi (sampai ${fmtD(sel.rec.membership?.expiresAt)}). Yuk perpanjang sekarang supaya latihan tetap lancar.`))
 
   return (
     <div className="space-y-6">
-      <PageHead code="UC-ADM-08 · Pengingat WA & Risiko AI" title="Pusat Pengingat WhatsApp & Risiko AI" desc="Kirim pengingat masa aktif (H-7 sampai kedaluwarsa). Skor risiko adalah heuristik MVP dari masa aktif dan riwayat no-show, bukan model ML final." />
+      <PageHead code="UC-ADM-08 · Pengingat WA & Risiko AI" title="Pusat Pengingat WhatsApp & Risiko AI" desc="Jalankan pipeline prediksi risiko AI dan pengiriman pengingat WhatsApp otomatis dari backend.">
+        {aiStatus && <Badge tone={aiStatus.ok ? 'mint' : 'amber'}>{aiStatus.label}</Badge>}
+        <button onClick={checkAi} className="rounded-full border border-maroon-900/15 bg-white px-4 py-2.5 text-xs font-semibold transition hover:border-pink hover:text-pink">
+          Cek AI Service
+        </button>
+        <button onClick={runPt} disabled={runningPt} className="btn-dark !py-2.5 !text-xs">
+          {runningPt ? <><Loader2 className="h-4 w-4 animate-spin" /> Mengirim PT…</> : 'Kirim Pengingat PT H-1'}
+        </button>
+        <button onClick={runPipeline} disabled={running} className="btn-pink !py-2.5 !text-xs">
+          {running ? <><Loader2 className="h-4 w-4 animate-spin" /> Memproses…</> : 'Jalankan Pipeline AI & WA'}
+        </button>
+      </PageHead>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="card overflow-x-auto xl:col-span-2">

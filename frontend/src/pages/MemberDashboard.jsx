@@ -19,7 +19,7 @@ const statusCls = {
 }
 
 export default function MemberDashboard() {
-  const { user, record, isMemberActive, cancelBooking } = useApp()
+  const { user, record, isMemberActive, cancelBooking, cancelOrder } = useApp()
   const [pendingCancel, setPendingCancel] = useState(null)
 
   const membership = record.membership
@@ -131,7 +131,12 @@ export default function MemberDashboard() {
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-bold text-maroon-900">{rupiah(p.amount)}</p>
-                        <span className="pill bg-mint-50 text-mint-600">{p.status}</span>
+                        <div className="mt-1 flex items-center justify-end gap-2">
+                          <span className={`pill ${p.status === 'PAID' ? 'bg-mint-50 text-mint-600' : p.status === 'PENDING' ? 'bg-amber-50 text-amber-700' : 'bg-maroon-900/5 text-maroon-900/55'}`}>{p.status}</span>
+                          {p.orderStatus === 'PENDING' && (
+                            <button onClick={() => cancelOrder(p.id)} className="text-[11px] font-semibold text-pink-600 hover:underline">Batalkan</button>
+                          )}
+                        </div>
                       </div>
                     </li>
                   ))}
@@ -225,7 +230,7 @@ export default function MemberDashboard() {
                             {cancellable ? (
                               pendingCancel === b.id ? (
                                 <span className="inline-flex gap-2">
-                                  <button onClick={() => { cancelBooking(b.id); setPendingCancel(null) }} className="rounded-full bg-pink px-3 py-1.5 text-xs font-semibold text-white">Ya, batalkan</button>
+                                  <button onClick={async () => { await cancelBooking(b.id); setPendingCancel(null) }} className="rounded-full bg-pink px-3 py-1.5 text-xs font-semibold text-white">Ya, batalkan</button>
                                   <button onClick={() => setPendingCancel(null)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-maroon-900/60 hover:bg-maroon-900/5">Tidak</button>
                                 </span>
                               ) : (

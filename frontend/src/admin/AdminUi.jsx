@@ -23,7 +23,7 @@ export const Badge = ({ tone = 'gray', children }) => <span className={`pill ${t
 export const memberTone = { AKTIF: 'mint', AKAN_HABIS: 'amber', KEDALUWARSA: 'red', BELUM: 'gray' }
 export const bookingTone = { BOOKED: 'pink', COMPLETED: 'mint', NO_SHOW: 'amber', CANCELLED: 'gray' }
 export const riskTone = { TINGGI: 'red', SEDANG: 'amber', RENDAH: 'mint' }
-export const payTone = { PAID: 'mint', PENDING: 'amber', FAILED: 'red' }
+export const payTone = { PAID: 'mint', PENDING: 'amber', FAILED: 'red', EXPIRED: 'amber', CANCELLED: 'gray', REFUNDED: 'blue' }
 
 // Angka yang naik perlahan saat tampil
 export function CountUp({ value, format = (n) => Math.round(n).toLocaleString('id-ID') }) {
@@ -184,7 +184,7 @@ export function Drawer({ open, onClose, title, children }) {
     }
   }, [open, onClose])
   return (
-    <div className={`fixed inset-0 z-50 ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
+    <div className={`fixed inset-0 z-50 ${open ? 'visible' : 'invisible pointer-events-none'}`} aria-hidden={!open}>
       <div onClick={onClose} className={`absolute inset-0 bg-maroon-950/40 transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0'}`} />
       <aside className={`absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-white shadow-[-30px_0_60px_-30px_rgba(46,14,34,.5)] transition-transform duration-500 ease-out ${open ? 'translate-x-0' : 'translate-x-full'}`}>
         <header className="flex items-center justify-between border-b border-maroon-900/10 px-6 py-5">

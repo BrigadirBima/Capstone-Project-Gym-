@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
 import AuthLayout from '../components/AuthLayout.jsx'
 import { useApp } from '../context/AppContext.jsx'
-import { isValidPhone } from '../lib/data.js'
+import { isStrict62Phone } from '../lib/data.js'
 
 export default function Login() {
   const { login, toast } = useApp()
@@ -17,28 +17,27 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    if (!phone.trim() || !password) {
+    const cleaned = phone.replace(/\D/g, '')
+    if (!cleaned || !password) {
       setError('Nomor HP dan password wajib diisi.')
       return
     }
-    if (!isValidPhone(phone)) {
-      setError('Masukkan nomor HP yang valid, contoh: 081234567890.')
+    if (!isStrict62Phone(cleaned)) {
+      setError('Nomor HP login wajib menggunakan format 62 (contoh: 6281234567890).')
       return
     }
     setError('')
     setLoading(true)
-    setTimeout(() => {
-      const res = login(phone, password)
-      setLoading(false)
-      if (!res.ok) {
-        setError(res.error)
-        return
-      }
-      toast('Berhasil login. Selamat datang kembali!', 'success')
-      navigate(from, { replace: true })
-    }, 700)
+    const res = await login(cleaned, password)
+    setLoading(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    toast('Berhasil login. Selamat datang kembali!', 'success')
+    navigate(from, { replace: true })
   }
 
   return (
@@ -48,17 +47,18 @@ export default function Login() {
     >
       <form onSubmit={submit} noValidate className="space-y-5">
         <div>
-          <label htmlFor="phone" className="mb-2 block text-xs font-semibold text-maroon-900/70">Nomor HP / WhatsApp</label>
+          <label htmlFor="phone" className="mb-2 block text-xs font-semibold text-maroon-900/70">Nomor HP / WhatsApp (format 62)</label>
           <input
             id="phone"
             type="tel"
             inputMode="tel"
             className="input"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
             autoComplete="tel"
-            placeholder="08xxxxxxxxxx"
+            placeholder="628xxxxxxxxxx"
           />
+          <p className="mt-1.5 text-[11px] text-maroon-900/50">Wajib diawali 62, contoh: 6281234567890</p>
         </div>
         <div>
           <label htmlFor="password" className="mb-2 block text-xs font-semibold text-maroon-900/70">Password</label>
@@ -102,7 +102,7 @@ export default function Login() {
           </Link>
         </p>
         <p className="rounded-xl bg-blush px-4 py-3 text-xs text-maroon-900/65">
-          Coba akun demo: <b className="text-maroon-900">081200000001</b> / <b className="text-maroon-900">demo1234</b>
+          Gunakan nomor HP & password yang terdaftar di database, atau daftar akun baru.
         </p>
       </div>
     </AuthLayout>

@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, CheckCircle2, Loader2, Clock, AlertTriangle, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CheckCircle2, Loader2, Clock, AlertTriangle } from 'lucide-react'
 import Modal from './Modal.jsx'
 import { useApp } from '../context/AppContext.jsx'
-import { addDays, formatDateLong, isBookable, todayISO, rupiah } from '../lib/data.js'
-import { buildDaySlots, readyCount, monthGrid, memberState } from '../lib/schedule.js'
+import { trainersApi } from '../lib/api.js'
+import { addDays, formatDateLong, isBookable, todayISO } from '../lib/data.js'
+import { buildDaySlots, buildSlotsFromAvailable, readyCount, monthGrid } from '../lib/schedule.js'
 
 const MAX_DAYS_AHEAD = 30
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -64,7 +65,6 @@ export default function PtScheduler({ from = '/#jadwal' }) {
   const today = todayISO()
   const minDate = addDays(today, 1)
   const maxDate = addDays(today, MAX_DAYS_AHEAD)
-  const st = memberState(record)
   const tokens = record.ptTokens || 0
   const dailyTokens = record.dailyTokens || 0
   const unlimited = !!record.membership?.unlimited
@@ -78,25 +78,47 @@ export default function PtScheduler({ from = '/#jadwal' }) {
   const [processing, setProcessing] = useState(false)
   const [success, setSuccess] = useState(null)
   const [dailyBusy, setDailyBusy] = useState(false)
+  const [availData, setAvailData] = useState(null)
+  const [availReload, setAvailReload] = useState(0)
 
-  const daySlots = useMemo(() => buildDaySlots(trainers, ptDate, allBookings, user?.username), [trainers, ptDate, allBookings, user])
+  useEffect(() => {
+    let active = true
+    trainersApi
+      .available(ptDate)
+      .then((res) => { if (active) setAvailData(res) })
+      .catch(() => { if (active) setAvailData(null) })
+    return () => { active = false }
+  }, [ptDate, availReload])
+
+  const daySlots = useMemo(() => {
+    if (availData?.date === ptDate) {
+      return buildSlotsFromAvailable(availData, ptDate, record.bookings || [])
+    }
+    return buildDaySlots(trainers, ptDate, allBookings, user?.id)
+  }, [availData, trainers, ptDate, allBookings, record.bookings, user])
+
   const visible = daySlots.filter((s) => trainerFilter === 'Semua' || s.trainer === trainerFilter)
   const selected = daySlots.find((s) => s.key === selectedKey)
-  const lockedForDay = allBookings.filter((b) => b.date === ptDate && b.status !== 'CANCELLED').sort((a, b) => a.time.localeCompare(b.time))
+  const lockedForDay = daySlots.filter((s) => s.status === 'booked' || s.status === 'mine')
   const takenDays = new Set((record.dailyVisits || []).map((v) => v.date))
 
   const ptCell = (iso) => {
     if (iso < minDate) return { disabled: true, label: iso === today ? 'Hari ini' : 'Lewat', tone: 'past' }
     if (iso > maxDate) return { disabled: true, label: '', tone: 'none' }
-    const n = readyCount(trainers, iso, allBookings)
+    const n = iso === ptDate && availData?.date === ptDate
+      ? daySlots.filter((s) => s.status === 'available').length
+      : readyCount(trainers, iso, allBookings)
     return n === 0 ? { disabled: false, label: 'Penuh', tone: 'full' } : { disabled: false, label: `${n} PT Ready`, tone: 'ok' }
   }
 
   const dayCell = (iso) => {
     if (iso < today) return { disabled: true, label: 'Lewat', tone: 'past' }
     if (takenDays.has(iso)) return { disabled: true, label: 'Terpakai', tone: 'taken' }
-    if (!isMemberActive || iso > (record.membership ? record.membership.expiresAt.slice(0, 10) : '')) return { disabled: true, label: '', tone: 'none' }
-    return { disabled: false, label: unlimited ? 'Bebas' : 'Tersedia', tone: 'ok' }
+    if (isMemberActive && iso <= String(record.membership?.expiresAt || '').slice(0, 10)) {
+      return { disabled: true, label: 'Member Aktif', tone: 'ok' }
+    }
+    if (dailyTokens < 1) return { disabled: true, label: '', tone: 'none' }
+    return { disabled: false, label: 'Tersedia', tone: 'ok' }
   }
 
   const pickPtDate = (iso) => {
@@ -105,40 +127,37 @@ export default function PtScheduler({ from = '/#jadwal' }) {
     setSelectedKey(null)
   }
 
-  const requestBook = () => {
+  const requestBook = async () => {
     if (!user) {
       toast('Login dulu untuk booking sesi PT.', 'warning')
       navigate('/login', { state: { from } })
       return
     }
-    if (!isMemberActive) {
-      toast('Aktifkan membership dulu sebelum booking PT.', 'warning')
+    if (!isMemberActive && !takenDays.has(ptDate)) {
+      toast('Aktifkan membership atau tukarkan token harian untuk tanggal ini dulu.', 'warning')
       navigate('/#membership')
       return
     }
     if (tokens < 1) return toast('Token PT kamu kosong. Beli paket dulu.', 'warning')
     if (!selected || selected.status !== 'available') return toast('Pilih slot yang masih ready dulu.', 'warning')
     setProcessing(true)
-    setTimeout(() => {
-      const res = bookSession({ date: ptDate, time: selected.time, end: selected.end, trainerId: selected.trainerId, trainer: selected.trainer, focus: selected.focus })
-      setProcessing(false)
-      if (!res.ok) return toast(res.error, 'warning')
-      setSuccess({ ...selected, date: ptDate })
-      setSelectedKey(null)
-    }, 800)
+    const res = await bookSession({ date: ptDate, time: selected.time, end: selected.end, trainerId: selected.trainerId, trainer: selected.trainer, focus: selected.focus })
+    setProcessing(false)
+    if (!res.ok) return toast(res.error, 'warning')
+    setAvailReload((n) => n + 1)
+    setSuccess({ ...selected, date: ptDate })
+    setSelectedKey(null)
   }
 
-  const useDaily = () => {
+  const useDaily = async () => {
     if (!user) return navigate('/login', { state: { from } })
     if (!dailyDate) return toast('Pilih tanggal di kalender token harian dulu.', 'warning')
     setDailyBusy(true)
-    setTimeout(() => {
-      const res = reserveDaily(dailyDate)
-      setDailyBusy(false)
-      if (!res.ok) return toast(res.error, 'warning')
-      toast(`Akses harian ${formatDateLong(dailyDate)} sudah dipakai.`, 'success')
-      setDailyDate(null)
-    }, 600)
+    const res = await reserveDaily(dailyDate)
+    setDailyBusy(false)
+    if (!res.ok) return toast(res.error, 'warning')
+    toast(`Akses harian ${formatDateLong(dailyDate)} sudah dipakai.`, 'success')
+    setDailyDate(null)
   }
 
   const bookLabel = !user ? 'Login untuk booking' : !isMemberActive ? 'Aktifkan membership dulu' : tokens < 1 ? 'Token PT Kosong — Beli Paket Dulu' : 'Konfirmasi Booking'
@@ -190,10 +209,10 @@ export default function PtScheduler({ from = '/#jadwal' }) {
                 <thead><tr className="border-b border-maroon-900/10 text-[10px] uppercase tracking-wider text-maroon-900/45"><th className="py-2">Jam</th><th className="py-2">Pelatih</th><th className="py-2 text-right">Status</th></tr></thead>
                 <tbody>
                   {lockedForDay.map((b) => (
-                    <tr key={b.id} className="border-b border-maroon-900/5">
+                    <tr key={b.key} className="border-b border-maroon-900/5">
                       <td className="py-2.5 font-semibold">{b.time}{b.end ? `–${b.end}` : ''}</td>
                       <td className="py-2.5">{b.trainer}</td>
-                      <td className="py-2.5 text-right"><span className="pill bg-pink-50 text-pink-600">Terkunci</span></td>
+                      <td className="py-2.5 text-right"><span className="pill bg-pink-50 text-pink-600">{b.status === 'mine' ? 'Booking kamu' : 'Terkunci'}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -269,7 +288,7 @@ export default function PtScheduler({ from = '/#jadwal' }) {
                 <p className="mt-1 text-xs">Beli Private PT 90k (1 token), Program PT 3x 270k (3 token), atau Paket A–D di halaman Membership.</p>
               </div>
             )}
-            <button onClick={requestBook} disabled={processing || tokens < 1 || !selected || !isMemberActive} className="btn-dark mt-5 w-full">
+            <button onClick={requestBook} disabled={processing || tokens < 1 || !selected || (!isMemberActive && !takenDays.has(ptDate))} className="btn-dark mt-5 w-full">
               {processing ? <><Loader2 className="h-4 w-4 animate-spin" /> Memproses…</> : bookLabel}
             </button>
           </div>
@@ -282,7 +301,7 @@ export default function PtScheduler({ from = '/#jadwal' }) {
               <div className="flex justify-between gap-4 px-4 py-3"><dt className="text-maroon-900/55">Metode</dt><dd className="font-semibold text-pink-600">{unlimited ? 'Paket unlimited (tanpa token)' : `Potong 1 Token Harian (Saldo: ${dailyTokens})`}</dd></div>
             </dl>
             <button onClick={useDaily} disabled={dailyBusy || !dailyDate} className="btn-pink mt-5 w-full">
-              {dailyBusy ? <><Loader2 className="h-4 w-4 animate-spin" /> Memproses…</> : !user ? 'Login untuk memakai akses harian' : !dailyDate ? 'Pilih tanggal di kalender' : 'Pakai akses harian'}
+              {dailyBusy ? <><Loader2 className="h-4 w-4 animate-spin" /> Memproses…</> : !user ? 'Login untuk memakai akses harian' : !dailyDate ? (isMemberActive ? 'Membership bulanan aktif (tanpa token)' : 'Pilih tanggal di kalender') : 'Pakai akses harian'}
             </button>
           </div>
           </>)}

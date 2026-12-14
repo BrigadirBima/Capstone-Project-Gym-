@@ -33,21 +33,78 @@ export function riskOf(record) {
   return { score, level }
 }
 
-// Slot untuk satu tanggal. Status: available | booked | mine | off
-export function buildDaySlots(trainers, dateISO, allBookings, meUsername) {
+export const isoDayOfWeek = (dateISO) => {
+  const d = new Date(`${dateISO}T00:00:00Z`).getUTCDay()
+  return d === 0 ? 7 : d // 1 = Senin .. 7 = Minggu
+}
+
+const toHHMM = (t) => (t ? String(t).slice(0, 5) : '')
+
+// Slot untuk satu tanggal dari master trainers + schedules. Status: available | booked | mine | off
+export function buildDaySlots(trainers, dateISO, allBookings = [], meUserId = null) {
+  const dow = isoDayOfWeek(dateISO)
   const out = []
   trainers.forEach((t) =>
-    t.slots.forEach((s) => {
+    (t.slots || []).forEach((s) => {
+      if (s.dayOfWeek != null && Number(s.dayOfWeek) !== dow) return
       const active = t.active && s.active
       const bk = allBookings.find(
-        (b) => b.date === dateISO && b.time === s.time && b.trainerId === t.id && b.status !== 'CANCELLED',
+        (b) =>
+          b.date === dateISO &&
+          b.trainerId === t.id &&
+          b.status !== 'CANCELLED' &&
+          (b.time === s.time || (b.end && b.time < s.end && b.end > s.time)),
       )
       let status = 'available'
       if (!active) status = 'off'
-      else if (bk) status = bk.username === meUsername ? 'mine' : 'booked'
-      out.push({ key: `${dateISO}-${t.id}-${s.id}`, trainerId: t.id, trainer: t.name, slotId: s.id, time: s.time, end: s.end, focus: s.focus, status, booking: bk || null })
+      else if (bk) status = meUserId && bk.userId === meUserId ? 'mine' : 'booked'
+      out.push({
+        key: `${dateISO}-${t.id}-${s.id}`,
+        trainerId: t.id,
+        trainer: t.name,
+        slotId: s.id,
+        time: s.time,
+        end: s.end,
+        focus: s.focus || 'Private PT Session',
+        status,
+        booking: bk || null,
+      })
     }),
   )
+  return out.sort((a, b) => a.time.localeCompare(b.time))
+}
+
+// Slot langsung dari endpoint publik GET /trainers/available?date=YYYY-MM-DD
+export function buildSlotsFromAvailable(availData, dateISO, myBookings = []) {
+  if (!availData?.trainers) return []
+  const out = []
+  availData.trainers.forEach((t) => {
+    const booked = t.booked_slots || []
+    ;(t.schedules || []).forEach((s) => {
+      const start = toHHMM(s.start_time)
+      const end = toHHMM(s.end_time)
+      const isMine = myBookings.some(
+        (b) =>
+          b.date === dateISO &&
+          b.trainerId === t.trainer_id &&
+          b.status === 'BOOKED' &&
+          b.time < end &&
+          b.end > start,
+      )
+      const isBooked = booked.some((b) => toHHMM(b.start_time) < end && toHHMM(b.end_time) > start)
+      const status = isMine ? 'mine' : isBooked ? 'booked' : 'available'
+      out.push({
+        key: `${dateISO}-${t.trainer_id}-${s.schedule_id}`,
+        trainerId: t.trainer_id,
+        trainer: t.trainer_name,
+        slotId: s.schedule_id,
+        time: start,
+        end,
+        focus: 'Private PT Session',
+        status,
+      })
+    })
+  })
   return out.sort((a, b) => a.time.localeCompare(b.time))
 }
 

@@ -34,21 +34,19 @@ export default function Register() {
     return Object.keys(e).length === 0
   }
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     setServerError('')
     if (!validate()) return
     setLoading(true)
-    setTimeout(() => {
-      const res = register(form)
-      setLoading(false)
-      if (!res.ok) {
-        setServerError(res.error)
-        return
-      }
-      toast('Akun berhasil dibuat. Yuk aktifkan membership!', 'success')
-      navigate(from === '/register' ? '/#membership' : from, { replace: true })
-    }, 800)
+    const res = await register(form)
+    setLoading(false)
+    if (!res.ok) {
+      setServerError(res.error)
+      return
+    }
+    toast('Akun berhasil dibuat. Yuk aktifkan membership!', 'success')
+    navigate(from === '/register' ? '/#membership' : from, { replace: true })
   }
 
   const field = (key, label, props = {}) => (
@@ -69,8 +67,8 @@ export default function Register() {
     <AuthLayout title="Daftar Member" subtitle="Buat akun untuk booking Personal Trainer dan membeli membership." swap>
       <form onSubmit={submit} noValidate className="space-y-4">
         {field('name', 'Nama lengkap', { placeholder: 'Nama sesuai KTP', autoComplete: 'name' })}
-        {field('phone', 'Nomor WhatsApp', { type: 'tel', placeholder: '08xxxxxxxxxx', inputMode: 'tel', autoComplete: 'tel' })}
-        <p className="-mt-2 text-[11px] text-maroon-900/50">Nomor ini dipakai untuk login dan menerima pengingat membership.</p>
+        {field('phone', 'Nomor WhatsApp', { type: 'tel', placeholder: '628xxxxxxxxxx / 08xxxxxxxxxx', inputMode: 'tel', autoComplete: 'tel' })}
+        <p className="-mt-2 text-[11px] text-maroon-900/50">Nomor otomatis diformat ke awalan 62 untuk login & pengingat WA.</p>
 
         <div>
           <label htmlFor="password" className="mb-2 block text-xs font-semibold text-maroon-900/70">Password</label>

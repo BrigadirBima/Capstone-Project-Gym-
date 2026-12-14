@@ -19,7 +19,7 @@ export const createPtBooking = async ({
         SELECT
           ($1::date < CURRENT_DATE) AS is_past_date,
           ($3::time <= $2::time) AS is_invalid_time,
-          EXTRACT(DOW FROM $1::date)::int AS day_of_week
+          EXTRACT(ISODOW FROM $1::date)::int AS day_of_week
       `,
       [sessionDate, startTime, endTime]
     );

@@ -1,344 +1,684 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { ADMIN_ACCOUNT, seedPlans, seedRecords, seedTrainers, seedUsers } from '../lib/seed.js'
-import { addMinutes, normalizePhone } from '../lib/data.js'
+import {
+  adminApi,
+  authApi,
+  getAdminToken,
+  getMemberToken,
+  gymAccessApi,
+  mapBookingFromApi,
+  mapOrderFromApi,
+  mapPlanFromApi,
+  mapTrainerDetailFromApi,
+  membershipsApi,
+  ordersApi,
+  plansApi,
+  ptBookingsApi,
+  remindersApi,
+  setAdminToken,
+  setMemberToken,
+  tokensApi,
+  trainersApi,
+} from '../lib/api.js'
+import { addMinutes, normalizePhone, todayISO } from '../lib/data.js'
 
-// Satu store untuk member & admin. Disimpan di localStorage dan disinkronkan antar tab.
-const KEY = 'aisyah-gym-v2'
 const AppContext = createContext(null)
 
-const emptyRecord = () => ({ membership: null, ptTokens: 0, dailyTokens: 0, dailyVisits: [], bookings: [], payments: [] })
-const uid = (p) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-
-const initialState = () => ({
-  users: seedUsers(),
-  admins: [ADMIN_ACCOUNT],
-  records: seedRecords(),
-  plans: seedPlans(),
-  trainers: seedTrainers(),
-  adjustments: [],
-  reminders: {},
-  session: null, // username member yang login
-  adminSession: null, // username admin yang login
+const emptyRecord = () => ({
+  membership: null,
+  membershipHistory: [],
+  ptTokens: 0,
+  dailyTokens: 0,
+  dailyVisits: [],
+  bookings: [],
+  payments: [],
 })
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw)
-  } catch (e) {
-    /* data rusak: pakai seed */
-  }
-  return initialState()
-}
-
-// Update satu record booking; refund token jika dibatalkan sebelum sesi berjalan
-const applyBooking = (r, id, status) => {
-  const b = r.bookings.find((x) => x.id === id)
-  if (!b || b.status === status) return r
-  const refund = status === 'CANCELLED' && b.status === 'BOOKED' && b.paidWith === 'Token PT'
-  return {
-    ...r,
-    bookings: r.bookings.map((x) => (x.id === id ? { ...x, status, updatedAt: new Date().toISOString() } : x)),
-    ptTokens: (r.ptTokens || 0) + (refund ? 1 : 0),
-  }
-}
+const uid = (p) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+const stripPhone = (p) => String(p || '').replace(/[^\d]/g, '')
 
 export function AppProvider({ children }) {
-  const [state, setState] = useState(loadState)
+  const [user, setUser] = useState(null)
+  const [admin, setAdmin] = useState(null)
+  const [authReady, setAuthReady] = useState(false)
+
+  const [plans, setPlans] = useState([])
+  const [trainers, setTrainers] = useState([])
+  const [record, setRecord] = useState(emptyRecord)
+
+  const [adminUsers, setAdminUsers] = useState([])
+  const [adminBookings, setAdminBookings] = useState([])
+  const [adminOrders, setAdminOrders] = useState([])
+  const [adminDashboard, setAdminDashboard] = useState(null)
+  const [adminRiskList, setAdminRiskList] = useState([])
+  const [adminReminderLogs, setAdminReminderLogs] = useState([])
+  const [adminWebhookLogs, setAdminWebhookLogs] = useState([])
+  const [adminRemindersLocal, setAdminRemindersLocal] = useState({})
+
   const [toasts, setToasts] = useState([])
-
-  // simpan & sinkron antar tab (member di satu tab, admin di tab lain)
-  useEffect(() => {
-    const s = JSON.stringify(state)
-    if (localStorage.getItem(KEY) !== s) localStorage.setItem(KEY, s)
-  }, [state])
-
-  useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key === KEY && e.newValue) {
-        try {
-          setState(JSON.parse(e.newValue))
-        } catch (err) {
-          /* abaikan */
-        }
-      }
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
 
   const toast = useCallback((message, tone = 'default') => {
     const id = uid('t')
     setToasts((t) => [...t.slice(-2), { id, message, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3400)
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3600)
   }, [])
 
   const dismissToast = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), [])
 
-  // ---------- derived ----------
-  const user = useMemo(() => {
-    const u = state.users.find((x) => x.username === state.session)
-    return u ? { username: u.username, name: u.name, phone: u.phone } : null
-  }, [state.session, state.users])
+  // ---------- public data (plans + trainers & schedules) ----------
+  const refreshPublicData = useCallback(async ({ includeInactive = false } = {}) => {
+    try {
+      const [planRows, trainerRows] = await Promise.all([
+        plansApi.list(includeInactive ? {} : { is_active: true }),
+        trainersApi.list(includeInactive ? {} : { is_active: true }),
+      ])
+      setPlans((planRows || []).map(mapPlanFromApi))
 
-  const admin = useMemo(() => {
-    const a = state.admins.find((x) => x.username === state.adminSession)
-    return a ? { username: a.username, name: a.name, role: a.role } : null
-  }, [state.adminSession, state.admins])
+      const details = await Promise.all(
+        (trainerRows || []).map((t) => trainersApi.getById(t.id).catch(() => ({ ...t, schedules: [] }))),
+      )
+      setTrainers(details.map(mapTrainerDetailFromApi))
+    } catch {
+      // Backend mungkin belum aktif; biarkan state tetap aman
+    }
+  }, [])
 
-  const record = useMemo(
-    () => (user ? { ...emptyRecord(), ...(state.records[user.username] || {}) } : emptyRecord()),
-    [user, state.records],
+  // ---------- member data ----------
+  const refreshMemberData = useCallback(async (tokenOverride = null) => {
+    const token = tokenOverride || getMemberToken()
+    if (!token) {
+      setRecord(emptyRecord())
+      return
+    }
+    try {
+      const [memRes, tokRes, bkRes, daRes, ordRes] = await Promise.all([
+        membershipsApi.me(token),
+        tokensApi.me(token),
+        ptBookingsApi.me(token),
+        gymAccessApi.me(token),
+        ordersApi.list(token),
+      ])
+
+      const active = memRes?.active_membership
+      const membership = active
+        ? {
+            id: active.id,
+            label: active.plan_name,
+            category: active.plan_category,
+            startedAt: active.start_date,
+            expiresAt: active.end_date,
+            daysRemaining: active.days_remaining,
+            status: active.status,
+            unlimited: Number(active.duration_days || 0) >= 30,
+          }
+        : null
+
+      setRecord({
+        membership,
+        membershipHistory: memRes?.history || [],
+        ptTokens: Number(tokRes?.pt_session?.balance || 0),
+        dailyTokens: Number(tokRes?.gym_daily?.balance || 0),
+        dailyVisits: (daRes || [])
+          .filter((d) => d.status === 'ACTIVE')
+          .map((d) => ({ id: d.id, date: String(d.access_date).slice(0, 10), status: d.status })),
+        bookings: (bkRes || []).map(mapBookingFromApi),
+        payments: (ordRes || []).map(mapOrderFromApi),
+      })
+    } catch {
+      /* abaikan error parsial */
+    }
+  }, [])
+
+  // ---------- admin data ----------
+  const refreshAdminData = useCallback(
+    async (tokenOverride = null) => {
+      const token = tokenOverride || getAdminToken()
+      if (!token) return
+      try {
+        const [dash, users, risk, bookings, orders, remLogs, whLogs] = await Promise.all([
+          adminApi.dashboard(token),
+          adminApi.users(token, { role: 'USER', limit: 200 }),
+          adminApi.riskMonitor(token, { limit: 200 }).catch(() => []),
+          ptBookingsApi.all(token).catch(() => []),
+          ordersApi.list(token).catch(() => []),
+          remindersApi.logs(token, { limit: 100 }).catch(() => []),
+          adminApi.webhookLogs(token, { limit: 50 }).catch(() => []),
+        ])
+        setAdminDashboard(dash || null)
+        setAdminUsers(users || [])
+        setAdminRiskList(risk || [])
+        setAdminBookings((bookings || []).map(mapBookingFromApi))
+        setAdminOrders((orders || []).map(mapOrderFromApi))
+        setAdminReminderLogs(remLogs || [])
+        setAdminWebhookLogs(whLogs || [])
+        await refreshPublicData({ includeInactive: true })
+      } catch {
+        /* abaikan */
+      }
+    },
+    [refreshPublicData],
   )
 
-  const isMemberActive = !!(record.membership && new Date(record.membership.expiresAt) > new Date())
+  // ---------- initial bootstrap ----------
+  useEffect(() => {
+    let mounted = true
+    const init = async () => {
+      await refreshPublicData()
 
-  // semua booking dari semua member (untuk jadwal & admin)
-  const allBookings = useMemo(
-    () =>
-      Object.entries(state.records).flatMap(([username, r]) =>
-        (r.bookings || []).map((b) => ({ ...b, username, memberName: state.users.find((u) => u.username === username)?.name || username })),
-      ),
-    [state.records, state.users],
-  )
+      const mToken = getMemberToken()
+      if (mToken) {
+        try {
+          const me = await authApi.me(mToken)
+          if (mounted) {
+            setUser({ ...me, username: String(me.id) })
+            await refreshMemberData(mToken)
+          }
+        } catch {
+          setMemberToken(null)
+        }
+      }
+
+      const aToken = getAdminToken()
+      if (aToken) {
+        try {
+          const me = await authApi.me(aToken)
+          if (mounted && me?.role === 'ADMIN') {
+            setAdmin({ ...me, username: String(me.id) })
+            await refreshAdminData(aToken)
+          } else {
+            setAdminToken(null)
+          }
+        } catch {
+          setAdminToken(null)
+        }
+      }
+
+      if (mounted) setAuthReady(true)
+    }
+    init()
+    return () => {
+      mounted = false
+    }
+  }, [refreshPublicData, refreshMemberData, refreshAdminData])
+
+  const isMemberActive = useMemo(() => {
+    const m = record.membership
+    if (!m) return false
+    return ['AKTIF', 'AKAN_HABIS'].includes(m.status) && String(m.expiresAt).slice(0, 10) >= todayISO()
+  }, [record.membership])
 
   // ---------- member auth ----------
-  // Login member memakai nomor HP + password. `username` tetap dipakai sebagai ID internal.
   const login = useCallback(
-    (phone, password) => {
-      const target = normalizePhone(phone)
-      const u = state.users.find((x) => normalizePhone(x.phone) === target)
-      if (!u) return { ok: false, error: 'Nomor HP belum terdaftar. Silakan daftar member dulu.' }
-      if (u.password !== password) return { ok: false, error: 'Password yang kamu masukkan salah.' }
-      setState((s) => ({ ...s, session: u.username }))
-      return { ok: true }
+    async (phone, password) => {
+      try {
+        const res = await authApi.login({ phone: stripPhone(phone), password })
+        setMemberToken(res.token)
+        setUser({ ...res.user, username: String(res.user.id) })
+        await refreshMemberData(res.token)
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
     },
-    [state.users],
+    [refreshMemberData],
   )
 
   const register = useCallback(
-    ({ name, phone, password }) => {
-      const cleanPhone = normalizePhone(phone)
-      if (state.users.some((x) => normalizePhone(x.phone) === cleanPhone)) {
-        return { ok: false, error: 'Nomor HP sudah terdaftar. Silakan login.' }
+    async ({ name, phone, password }) => {
+      try {
+        const res = await authApi.register({
+          name: name.trim(),
+          phone: normalizePhone(phone),
+          password,
+        })
+        setMemberToken(res.token)
+        setUser({ ...res.user, username: String(res.user.id) })
+        await refreshMemberData(res.token)
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: err.message }
       }
-      // ID internal dibuat otomatis dari nomor HP (tidak ditampilkan ke member)
-      let key = `m${cleanPhone}`
-      while (state.users.some((x) => x.username === key)) key = `${key}_`
-      setState((s) => ({
-        ...s,
-        users: [...s.users, { username: key, password, name: name.trim(), phone: cleanPhone, createdAt: new Date().toISOString() }],
-        records: { ...s.records, [key]: emptyRecord() },
-        session: key,
-      }))
-      return { ok: true }
     },
-    [state.users],
+    [refreshMemberData],
   )
 
-  const logout = useCallback(() => setState((s) => ({ ...s, session: null })), [])
+  const logout = useCallback(() => {
+    setMemberToken(null)
+    setUser(null)
+    setRecord(emptyRecord())
+  }, [])
 
   // ---------- admin auth ----------
   const adminLogin = useCallback(
-    (identifier, password) => {
-      const a = state.admins.find((x) => x.username === identifier.trim().toLowerCase())
-      if (!a) return { ok: false, error: 'Akun admin tidak ditemukan.' }
-      if (a.password !== password) return { ok: false, error: 'Password admin salah.' }
-      setState((s) => ({ ...s, adminSession: a.username }))
-      return { ok: true }
+    async (phone, password) => {
+      try {
+        const res = await authApi.login({ phone: stripPhone(phone), password })
+        if (res.user?.role !== 'ADMIN') {
+          return { ok: false, error: 'Akun ini bukan akun Admin.' }
+        }
+        setAdminToken(res.token)
+        setAdmin({ ...res.user, username: String(res.user.id) })
+        await refreshAdminData(res.token)
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
     },
-    [state.admins],
+    [refreshAdminData],
   )
 
-  const adminLogout = useCallback(() => setState((s) => ({ ...s, adminSession: null })), [])
+  const adminLogout = useCallback(() => {
+    setAdminToken(null)
+    setAdmin(null)
+    refreshPublicData({ includeInactive: false })
+  }, [refreshPublicData])
 
   // ---------- member actions ----------
-  // Beli paket / top-up. Token harian & PT ditambah sesuai paket (qty sudah dikali di halaman paket)
-  const purchase = useCallback(
-    ({ durationDays, ptTokens, dailyTokens, unlimited, total, label, method, planId }) => {
-      if (!user) return
-      const now = new Date()
-      setState((s) => {
-        const r = { ...emptyRecord(), ...(s.records[user.username] || {}) }
-        let membership = r.membership
-        if (durationDays > 0) {
-          const active = membership && new Date(membership.expiresAt) > now
-          const base = active ? new Date(membership.expiresAt) : now
-          const expires = new Date(base)
-          expires.setDate(expires.getDate() + durationDays)
-          membership = {
-            label,
-            startedAt: active ? membership.startedAt : now.toISOString(),
-            expiresAt: expires.toISOString(),
-            unlimited: !!unlimited || (!!active && !!membership.unlimited),
-          }
-        }
-        const payment = { id: uid('pay'), date: now.toISOString(), label, planId, amount: total, method, status: 'PAID', orderId: `MID-${uid('').slice(-6).toUpperCase()}` }
-        return {
-          ...s,
-          records: {
-            ...s.records,
-            [user.username]: {
-              ...r,
-              membership,
-              ptTokens: (r.ptTokens || 0) + (ptTokens || 0),
-              dailyTokens: (r.dailyTokens || 0) + (dailyTokens || 0),
-              payments: [payment, ...r.payments],
-            },
-          },
-        }
-      })
+  const createOrder = useCallback(
+    async ({ planId, method }) => {
+      const token = getMemberToken()
+      if (!token) return { ok: false, error: 'Login dulu untuk membeli membership.' }
+      try {
+        const data = await ordersApi.create(token, { plan_id: Number(planId), method })
+        await refreshMemberData(token)
+        return { ok: true, data }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
     },
-    [user],
+    [refreshMemberData],
   )
 
-  // Booking sesi Private PT: wajib pakai 1 Token PT (sesi 90 menit)
+  const cancelOrder = useCallback(
+    async (orderId) => {
+      const token = getMemberToken()
+      if (!token) return { ok: false, error: 'Login dulu.' }
+      try {
+        await ordersApi.cancel(token, orderId)
+        await refreshMemberData(token)
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshMemberData],
+  )
+
   const bookSession = useCallback(
-    ({ date, time, end, trainerId, trainer, focus }) => {
-      if (!user) return { ok: false, error: 'Login dulu untuk booking.' }
-      if (record.ptTokens < 1) return { ok: false, error: 'Saldo Token PT kamu kosong.' }
-      const clash = allBookings.some((b) => b.date === date && b.time === time && b.trainerId === trainerId && b.status !== 'CANCELLED')
-      if (clash) return { ok: false, error: 'Slot ini baru saja dibooking orang lain.' }
-      const booking = { id: uid('bk'), date, time, end, trainerId, trainer, focus, price: 0, paidWith: 'Token PT', status: 'BOOKED', createdAt: new Date().toISOString() }
-      setState((s) => {
-        const r = { ...emptyRecord(), ...(s.records[user.username] || {}) }
-        return {
-          ...s,
-          records: { ...s.records, [user.username]: { ...r, bookings: [booking, ...r.bookings], ptTokens: r.ptTokens - 1 } },
-        }
-      })
-      return { ok: true }
+    async ({ date, time, end, trainerId }) => {
+      const token = getMemberToken()
+      if (!token) return { ok: false, error: 'Login dulu untuk booking.' }
+      try {
+        await ptBookingsApi.create(token, {
+          trainer_id: Number(trainerId),
+          session_date: date,
+          start_time: time,
+          end_time: end,
+        })
+        await refreshMemberData(token)
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
     },
-    [user, record.ptTokens, allBookings],
-  )
-
-  // Ambil token membership harian untuk satu tanggal (paket unlimited tidak memakai token)
-  const reserveDaily = useCallback(
-    (date) => {
-      if (!user) return { ok: false, error: 'Login dulu.' }
-      const r = record
-      if (!r.membership || new Date(r.membership.expiresAt) <= new Date()) return { ok: false, error: 'Membership kamu tidak aktif.' }
-      if (!r.membership.unlimited && r.dailyTokens < 1) return { ok: false, error: 'Token membership harian kamu habis.' }
-      if ((r.dailyVisits || []).some((v) => v.date === date)) return { ok: false, error: 'Tanggal ini sudah kamu pakai.' }
-      setState((s) => {
-        const cur = { ...emptyRecord(), ...(s.records[user.username] || {}) }
-        return {
-          ...s,
-          records: {
-            ...s.records,
-            [user.username]: {
-              ...cur,
-              dailyTokens: cur.membership?.unlimited ? cur.dailyTokens : cur.dailyTokens - 1,
-              dailyVisits: [{ id: uid('dv'), date }, ...(cur.dailyVisits || [])],
-            },
-          },
-        }
-      })
-      return { ok: true }
-    },
-    [user, record],
+    [refreshMemberData],
   )
 
   const cancelBooking = useCallback(
-    (id) => {
-      if (!user) return
-      setState((s) => ({
-        ...s,
-        records: { ...s.records, [user.username]: applyBooking({ ...emptyRecord(), ...(s.records[user.username] || {}) }, id, 'CANCELLED') },
-      }))
+    async (id) => {
+      const token = getMemberToken()
+      if (!token) return { ok: false, error: 'Login dulu.' }
+      try {
+        await ptBookingsApi.cancel(token, id)
+        await refreshMemberData(token)
+        toast('Booking dibatalkan dan 1 token PT dikembalikan.', 'success')
+        return { ok: true }
+      } catch (err) {
+        toast(err.message, 'warning')
+        return { ok: false, error: err.message }
+      }
     },
-    [user],
+    [refreshMemberData, toast],
   )
 
-  // ---------- admin actions (mengubah data yang sama dengan member) ----------
-  const setBookingStatus = useCallback((username, id, status) => {
-    setState((s) => ({
-      ...s,
-      records: { ...s.records, [username]: applyBooking({ ...emptyRecord(), ...(s.records[username] || {}) }, id, status) },
-    }))
+  const reserveDaily = useCallback(
+    async (date) => {
+      const token = getMemberToken()
+      if (!token) return { ok: false, error: 'Login dulu.' }
+      try {
+        await gymAccessApi.redeem(token, date)
+        await refreshMemberData(token)
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshMemberData],
+  )
+
+  // ---------- admin actions ----------
+  const setBookingStatus = useCallback(
+    async (_username, id, status) => {
+      const token = getAdminToken()
+      if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+      try {
+        if (status === 'CANCELLED') {
+          await ptBookingsApi.cancel(token, id)
+        } else {
+          await ptBookingsApi.updateStatus(token, id, status)
+        }
+        await refreshAdminData(token)
+        return { ok: true }
+      } catch (err) {
+        toast(err.message, 'warning')
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshAdminData, toast],
+  )
+
+  const adjustToken = useCallback(
+    async (userId, delta, tokenType = 'PT_SESSION') => {
+      const token = getAdminToken()
+      if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+      try {
+        await tokensApi.adjust(token, {
+          user_id: Number(userId),
+          token_type: tokenType,
+          change_amount: Number(delta),
+        })
+        await refreshAdminData(token)
+        return { ok: true }
+      } catch (err) {
+        toast(err.message, 'warning')
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshAdminData, toast],
+  )
+
+  const createTrainer = useCallback(
+    async ({ name, phone }) => {
+      const token = getAdminToken()
+      if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+      try {
+        await trainersApi.create(token, {
+          name: name.trim(),
+          phone: normalizePhone(phone),
+          is_active: true,
+        })
+        await refreshPublicData({ includeInactive: true })
+        return { ok: true }
+      } catch (err) {
+        toast(err.message, 'warning')
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshPublicData, toast],
+  )
+
+  const toggleUserStatus = useCallback(
+    async (userId, isActive) => {
+      const token = getAdminToken()
+      if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+      try {
+        await adminApi.updateUserStatus(token, userId, isActive)
+        await refreshAdminData(token)
+        return { ok: true }
+      } catch (err) {
+        toast(err.message, 'warning')
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshAdminData, toast],
+  )
+
+  const setTrainerActive = useCallback(
+    async (trainerId, active) => {
+      const token = getAdminToken()
+      if (!token) return
+      try {
+        if (active) await trainersApi.update(token, trainerId, { is_active: true })
+        else await trainersApi.deactivate(token, trainerId)
+        await refreshPublicData({ includeInactive: true })
+      } catch (err) {
+        toast(err.message, 'warning')
+      }
+    },
+    [refreshPublicData, toast],
+  )
+
+  const setSlotActive = useCallback(
+    async (trainerId, slotId, active) => {
+      const token = getAdminToken()
+      if (!token) return
+      try {
+        if (active) await trainersApi.updateSchedule(token, trainerId, slotId, { is_active: true })
+        else await trainersApi.deactivateSchedule(token, trainerId, slotId)
+        await refreshPublicData({ includeInactive: true })
+      } catch (err) {
+        toast(err.message, 'warning')
+      }
+    },
+    [refreshPublicData, toast],
+  )
+
+  const addSlot = useCallback(
+    async (trainerId, dayOfWeek, time, endTime) => {
+      const token = getAdminToken()
+      if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+      try {
+        await trainersApi.createSchedule(token, trainerId, {
+          day_of_week: Number(dayOfWeek),
+          start_time: time,
+          end_time: endTime || addMinutes(time, 90),
+          is_active: true,
+        })
+        await refreshPublicData({ includeInactive: true })
+        return { ok: true }
+      } catch (err) {
+        toast(err.message, 'warning')
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshPublicData, toast],
+  )
+
+  const savePlan = useCallback(
+    async (plan, isNew = false) => {
+      const token = getAdminToken()
+      if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+      const body = {
+        name: plan.name.trim(),
+        category: plan.category,
+        duration_days: Number(plan.durationDays || 0),
+        gym_daily_token_amount: Number(plan.gymDailyTokens || 0),
+        pt_token_amount: Number(plan.ptSessions || 0),
+        price: Number(plan.price),
+        is_active: plan.active !== false,
+      }
+      try {
+        if (isNew) await plansApi.create(token, body)
+        else await plansApi.update(token, plan.id, body)
+        await refreshPublicData({ includeInactive: true })
+        return { ok: true }
+      } catch (err) {
+        toast(err.message, 'warning')
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshPublicData, toast],
+  )
+
+  const togglePlan = useCallback(
+    async (plan) => {
+      const token = getAdminToken()
+      if (!token) return
+      try {
+        if (plan.active) await plansApi.deactivate(token, plan.id)
+        else await plansApi.update(token, plan.id, { is_active: true })
+        await refreshPublicData({ includeInactive: true })
+      } catch (err) {
+        toast(err.message, 'warning')
+      }
+    },
+    [refreshPublicData, toast],
+  )
+
+  const runRetentionPipeline = useCallback(
+    async (opts = {}) => {
+      const token = getAdminToken()
+      if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+      try {
+        const res = await remindersApi.runRetention(token, opts)
+        await refreshAdminData(token)
+        return { ok: true, data: res }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshAdminData],
+  )
+
+  const runPtReminderPipeline = useCallback(
+    async (opts = {}) => {
+      const token = getAdminToken()
+      if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+      try {
+        const res = await remindersApi.runPt(token, opts)
+        await refreshAdminData(token)
+        return { ok: true, data: res }
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
+    },
+    [refreshAdminData],
+  )
+
+  const checkAiHealth = useCallback(async () => {
+    const token = getAdminToken()
+    if (!token) return { ok: false, error: 'Sesi admin berakhir.' }
+    try {
+      const res = await remindersApi.aiHealth(token)
+      return { ok: true, data: res }
+    } catch (err) {
+      return { ok: false, error: err.message }
+    }
   }, [])
 
-  const adjustToken = useCallback((username, delta, reason, byName) => {
-    setState((s) => {
-      const r = { ...emptyRecord(), ...(s.records[username] || {}) }
-      const entry = { id: uid('adj'), username, delta, reason, by: byName, at: new Date().toISOString() }
-      return {
-        ...s,
-        records: { ...s.records, [username]: { ...r, ptTokens: Math.max(0, (r.ptTokens || 0) + delta) } },
-        adjustments: [entry, ...s.adjustments].slice(0, 200),
+  const markReminder = useCallback((key, status) => {
+    setAdminRemindersLocal((prev) => ({ ...prev, [key]: { status, at: new Date().toISOString() } }))
+  }, [])
+
+  // Struktur `db` kompatibel untuk halaman admin yang membaca daftar member, order, dan pengingat
+  const db = useMemo(() => {
+    const users = adminUsers.map((u) => ({
+      id: u.id,
+      username: String(u.id),
+      userRef: u.user_ref,
+      name: u.name,
+      phone: u.phone,
+      isActive: u.is_active,
+      createdAt: u.created_at,
+    }))
+
+    const riskByUserId = new Map(adminRiskList.map((r) => [r.user_id, r]))
+    const records = {}
+
+    adminUsers.forEach((u) => {
+      const key = String(u.id)
+      const rk = riskByUserId.get(u.id)
+      records[key] = {
+        membership: u.active_membership_status
+          ? {
+              label: rk?.plan_name || 'Membership',
+              status: u.active_membership_status,
+              expiresAt: u.active_membership_end_date,
+              unlimited: u.gym_daily_tokens === 0,
+            }
+          : null,
+        ptTokens: Number(u.pt_session_tokens || 0),
+        dailyTokens: Number(u.gym_daily_tokens || 0),
+        bookings: adminBookings.filter((b) => b.userId === u.id),
+        payments: adminOrders.filter((o) => o.userId === u.id),
+        risk: rk
+          ? {
+              level: rk.risk_level,
+              score: Math.round(Number(rk.score || 0) * 100),
+            }
+          : null,
       }
     })
-  }, [])
 
-  const setTrainerActive = useCallback((trainerId, active) => {
-    setState((s) => ({ ...s, trainers: s.trainers.map((t) => (t.id === trainerId ? { ...t, active } : t)) }))
-  }, [])
-
-  const setSlotActive = useCallback((trainerId, slotId, active) => {
-    setState((s) => ({
-      ...s,
-      trainers: s.trainers.map((t) =>
-        t.id === trainerId ? { ...t, slots: t.slots.map((x) => (x.id === slotId ? { ...x, active } : x)) } : t,
-      ),
-    }))
-  }, [])
-
-  const addSlot = useCallback((trainerId, time, focus) => {
-    setState((s) => ({
-      ...s,
-      trainers: s.trainers.map((t) =>
-        t.id === trainerId ? { ...t, slots: [...t.slots, { id: uid('slot'), time, end: addMinutes(time, 90), focus, active: true }].sort((a, b) => a.time.localeCompare(b.time)) } : t,
-      ),
-    }))
-  }, [])
-
-  const savePlan = useCallback((plan) => {
-    setState((s) => {
-      const exists = s.plans.some((p) => p.id === plan.id)
-      return { ...s, plans: exists ? s.plans.map((p) => (p.id === plan.id ? { ...p, ...plan } : p)) : [...s.plans, plan] }
+    const reminders = { ...adminRemindersLocal }
+    adminReminderLogs.forEach((l) => {
+      const key = String(l.user_id)
+      if (!reminders[key]) reminders[key] = { status: l.status, at: l.sent_at || l.scheduled_at, message: l.message, type: l.type }
     })
-  }, [])
 
-  const togglePlan = useCallback((id) => {
-    setState((s) => ({ ...s, plans: s.plans.map((p) => (p.id === id ? { ...p, active: !p.active } : p)) }))
-  }, [])
+    return {
+      users,
+      records,
+      plans,
+      trainers,
+      adjustments: [],
+      reminders,
+      dashboard: adminDashboard,
+      riskMonitor: adminRiskList,
+      orders: adminOrders,
+      reminderLogs: adminReminderLogs,
+      webhookLogs: adminWebhookLogs,
+    }
+  }, [
+    adminUsers,
+    adminRiskList,
+    adminBookings,
+    adminOrders,
+    adminReminderLogs,
+    adminWebhookLogs,
+    adminRemindersLocal,
+    adminDashboard,
+    plans,
+    trainers,
+  ])
 
-  const markReminder = useCallback((username, status) => {
-    setState((s) => ({ ...s, reminders: { ...s.reminders, [username]: { status, at: new Date().toISOString() } } }))
-  }, [])
-
-  const resetDemo = useCallback(() => {
-    localStorage.removeItem(KEY)
-    setState(initialState())
-  }, [])
+  const allBookings = useMemo(() => (admin ? adminBookings : record.bookings), [admin, adminBookings, record.bookings])
 
   const value = {
-    db: state,
+    authReady,
+    db,
     user,
     admin,
     record,
     isMemberActive,
     allBookings,
-    plans: state.plans,
-    trainers: state.trainers,
+    plans,
+    trainers,
     login,
     register,
     logout,
     adminLogin,
     adminLogout,
-    purchase,
+    createOrder,
+    cancelOrder,
     bookSession,
     cancelBooking,
     reserveDaily,
     setBookingStatus,
     adjustToken,
+    toggleUserStatus,
+    createTrainer,
     setTrainerActive,
     setSlotActive,
     addSlot,
     savePlan,
     togglePlan,
+    runRetentionPipeline,
+    runPtReminderPipeline,
+    checkAiHealth,
     markReminder,
-    resetDemo,
+    refreshPublicData,
+    refreshMemberData,
+    refreshAdminData,
     toasts,
     toast,
     dismissToast,

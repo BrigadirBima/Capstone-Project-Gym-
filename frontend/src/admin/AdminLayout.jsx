@@ -53,7 +53,7 @@ function CommandPalette({ open, onClose, members }) {
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[14vh]">
       <div className="absolute inset-0 bg-maroon-950/50 animate-fade-in" onClick={onClose} />
-      <div role="dialog" aria-label="Cari" className="animate-pop-in relative w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-[0_40px_80px_-30px_rgba(30,8,20,.6)]">
+      <div role="dialog" aria-modal="true" aria-label="Cari" className="animate-pop-in relative w-full max-w-xl overflow-hidden rounded-3xl bg-white shadow-[0_40px_80px_-30px_rgba(30,8,20,.6)]">
         <div className="flex items-center gap-3 border-b border-maroon-900/10 px-5 py-4">
           <Search className="h-4 w-4 text-pink" />
           <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="Cari halaman atau nama member…" className="flex-1 bg-transparent text-sm outline-none placeholder:text-maroon-900/35" />
@@ -83,7 +83,7 @@ function CommandPalette({ open, onClose, members }) {
 }
 
 export default function AdminLayout() {
-  const { admin, adminLogout, resetDemo, toast, db, allBookings } = useApp()
+  const { admin, adminLogout, refreshAdminData, toast, db, allBookings } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -115,10 +115,9 @@ export default function AdminLayout() {
   useEffect(() => { setOpen(false); setBell(false) }, [location.pathname])
 
   const logout = () => { adminLogout(); navigate('/admin/login') }
-  const reset = () => {
-    if (!window.confirm('Reset semua data demo ke kondisi awal? Data member, booking, dan paket akan kembali ke seed.')) return
-    resetDemo()
-    toast('Data demo di-reset.', 'success')
+  const refresh = async () => {
+    await refreshAdminData()
+    toast('Data dashboard diperbarui dari server.', 'success')
   }
 
   const sidebar = (
@@ -149,8 +148,8 @@ export default function AdminLayout() {
         ))}
       </nav>
       <div className="space-y-2 p-4">
-        <button onClick={reset} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-white/50 transition hover:bg-white/5 hover:text-white">
-          <RotateCcw className="h-3.5 w-3.5" /> Reset data demo
+        <button onClick={refresh} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-white/50 transition hover:bg-white/5 hover:text-white">
+          <RotateCcw className="h-3.5 w-3.5" /> Refresh data server
         </button>
         <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-pink text-xs font-black">{admin?.name.slice(0, 2).toUpperCase()}</span>
@@ -211,7 +210,7 @@ export default function AdminLayout() {
                     {needs.length === 0 && <li className="px-5 py-6 text-center text-sm text-maroon-900/50">Semua aman.</li>}
                     {needs.map((m) => (
                       <li key={m.username}>
-                        <button onClick={() => navigate('/admin/reminders')} className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left transition hover:bg-blush">
+                        <button onClick={() => { setBell(false); navigate('/admin/reminders') }} className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left transition hover:bg-blush">
                           <span>
                             <span className="block text-sm font-semibold">{m.name}</span>
                             <span className="text-xs text-maroon-900/50">{m.st.key === 'KEDALUWARSA' ? 'Sudah kedaluwarsa' : `Sisa ${m.st.daysLeft} hari`}</span>
@@ -222,7 +221,7 @@ export default function AdminLayout() {
                     ))}
                   </ul>
                   {needs.length > 0 && (
-                    <button onClick={() => navigate('/admin/reminders')} className="w-full bg-blush px-5 py-3 text-xs font-semibold text-pink-600 transition hover:bg-pink-50">Buka pusat pengingat →</button>
+                    <button onClick={() => { setBell(false); navigate('/admin/reminders') }} className="w-full bg-blush px-5 py-3 text-xs font-semibold text-pink-600 transition hover:bg-pink-50">Buka pusat pengingat →</button>
                   )}
                 </div>
               )}

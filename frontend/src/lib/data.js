@@ -27,12 +27,17 @@ export const images = { heroGym, strengthImg, supplementsImg, facilityImg, evowh
 export const rupiah = (n) =>
   'Rp' + Number(n).toLocaleString('id-ID').replace(/,/g, '.')
 
-// Samakan format nomor HP: hapus spasi/strip, ubah +62 / 62 menjadi 0
+// Samakan format nomor HP ke awalan 62 (tanpa +, spasi, atau strip)
 export const normalizePhone = (phone = '') => {
-  const digits = String(phone).replace(/[^\d+]/g, '').replace(/^\+/, '')
-  return digits.startsWith('62') ? `0${digits.slice(2)}` : digits
+  const digits = String(phone).replace(/\D/g, '')
+  if (!digits) return ''
+  if (digits.startsWith('62')) return digits
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`
+  if (digits.startsWith('8')) return `62${digits}`
+  return digits
 }
-export const isValidPhone = (phone) => /^08[0-9]{7,11}$/.test(normalizePhone(phone))
+export const isValidPhone = (phone) => /^62[0-9]{8,13}$/.test(normalizePhone(phone))
+export const isStrict62Phone = (phone) => /^62[0-9]{8,13}$/.test(String(phone || '').replace(/\D/g, ''))
 
 export const waLink = (message) =>
   `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(message)}`

@@ -36,7 +36,7 @@ export const updateTrainerSchema = Joi.object({
 }).min(1);
 
 export const createScheduleSchema = Joi.object({
-  day_of_week: Joi.number().integer().min(0).max(6).required(),
+  day_of_week: Joi.number().integer().min(1).max(7).required(),
   start_time: Joi.string().pattern(timePattern).required().messages({
     'string.pattern.base': 'Format start_time harus HH:MM atau HH:MM:SS',
   }),
@@ -47,7 +47,7 @@ export const createScheduleSchema = Joi.object({
 });
 
 export const updateScheduleSchema = Joi.object({
-  day_of_week: Joi.number().integer().min(0).max(6),
+  day_of_week: Joi.number().integer().min(1).max(7),
   start_time: Joi.string().pattern(timePattern),
   end_time: Joi.string().pattern(timePattern),
   is_active: Joi.boolean(),

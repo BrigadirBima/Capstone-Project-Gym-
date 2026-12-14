@@ -11,8 +11,23 @@ const signToken = (user) => {
   );
 };
 
+const phoneVariants = (raw) => {
+  const digits = String(raw || '').replace(/[^\d]/g, '');
+  if (digits.startsWith('62')) return [digits, `0${digits.slice(2)}`];
+  if (digits.startsWith('0')) return [digits, `62${digits.slice(1)}`];
+  return [digits];
+};
+
+const findUserByPhoneFlexible = async (phone) => {
+  for (const variant of phoneVariants(phone)) {
+    const user = await authRepo.findUserByPhone(variant);
+    if (user) return user;
+  }
+  return null;
+};
+
 export const register = async ({ name, phone, password }) => {
-  const existingUser = await authRepo.findUserByPhone(phone);
+  const existingUser = await findUserByPhoneFlexible(phone);
   if (existingUser) {
     throw new AppError('Nomor HP sudah terdaftar', 409);
   }
@@ -30,7 +45,7 @@ export const register = async ({ name, phone, password }) => {
 };
 
 export const login = async ({ phone, password }) => {
-  const user = await authRepo.findUserByPhone(phone);
+  const user = await findUserByPhoneFlexible(phone);
   if (!user) {
     throw new AppError('Nomor HP atau password salah', 401);
   }

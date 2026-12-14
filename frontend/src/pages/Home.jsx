@@ -488,7 +488,7 @@ export default function Home() {
       <FeatureStrip />
       <MembershipSection />
       <Categories />
-      {!user && <JadwalSection />}
+      <JadwalSection />
       <Facility />
       <Products />
       <CtaBanner />
