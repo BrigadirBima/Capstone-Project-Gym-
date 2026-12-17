@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, Download, Pencil, Plus, Check, Loader2 } from 'lucide-react'
+import { Search, Download, Pencil, Plus, Check, Loader2, ExternalLink, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import Modal from '../components/Modal.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { getAdminToken, tokensApi } from '../lib/api.js'
@@ -957,6 +957,126 @@ export function ReportsPage() {
             <span key={l} className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />{l}</span>
           ))}
         </div>
+      </div>
+    </div>
+  )
+}
+
+// =============== ANALITIK STREAMLIT (FRONTEND EMBED) ===============
+const STREAMLIT_STORAGE_KEY = 'aisyah-gym-streamlit-url'
+const DEFAULT_STREAMLIT_URL = import.meta.env.VITE_STREAMLIT_URL || 'http://localhost:8501'
+
+function toStreamlitEmbedUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl)
+    if (!u.searchParams.has('embed')) u.searchParams.set('embed', 'true')
+    return u.toString()
+  } catch {
+    return rawUrl
+  }
+}
+
+export function StreamlitAnalyticsPage() {
+  const { toast } = useApp()
+  const [url, setUrl] = useState(() => localStorage.getItem(STREAMLIT_STORAGE_KEY) || DEFAULT_STREAMLIT_URL)
+  const [draftUrl, setDraftUrl] = useState(url)
+  const [showConfig, setShowConfig] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  const embedUrl = useMemo(() => toStreamlitEmbedUrl(url), [url])
+
+  const saveUrl = (e) => {
+    e.preventDefault()
+    const next = draftUrl.trim()
+    if (!/^https?:\/\//i.test(next)) {
+      toast('URL Streamlit harus diawali http:// atau https://', 'warning')
+      return
+    }
+    localStorage.setItem(STREAMLIT_STORAGE_KEY, next)
+    setUrl(next)
+    setReloadKey((k) => k + 1)
+    setShowConfig(false)
+    toast('URL Streamlit diperbarui.', 'success')
+  }
+
+  const resetUrl = () => {
+    localStorage.removeItem(STREAMLIT_STORAGE_KEY)
+    setUrl(DEFAULT_STREAMLIT_URL)
+    setDraftUrl(DEFAULT_STREAMLIT_URL)
+    setReloadKey((k) => k + 1)
+    toast('URL Streamlit dikembalikan ke default.', 'info')
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHead
+        code="Analitik Data · Streamlit"
+        title="Analitik Streamlit"
+        desc="Tampilan interaktif dashboard Streamlit langsung di dalam area admin."
+      >
+        <button
+          type="button"
+          onClick={() => setShowConfig((s) => !s)}
+          className="rounded-full border border-maroon-900/15 bg-white px-4 py-2.5 text-xs font-semibold transition hover:border-pink hover:text-pink"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" /> Atur URL
+        </button>
+        <button
+          type="button"
+          onClick={() => setReloadKey((k) => k + 1)}
+          className="rounded-full border border-maroon-900/15 bg-white px-4 py-2.5 text-xs font-semibold transition hover:border-pink hover:text-pink"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Muat ulang
+        </button>
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-pink !py-2.5 !text-xs"
+        >
+          <ExternalLink className="h-3.5 w-3.5" /> Buka di Tab Baru
+        </a>
+      </PageHead>
+
+      {showConfig && (
+        <form onSubmit={saveUrl} className="card flex flex-wrap items-end gap-3 p-5">
+          <div className="min-w-[260px] flex-1">
+            <label htmlFor="st-url" className="mb-1.5 block text-xs font-semibold text-maroon-900/70">
+              URL Aplikasi Streamlit
+            </label>
+            <input
+              id="st-url"
+              type="url"
+              value={draftUrl}
+              onChange={(e) => setDraftUrl(e.target.value)}
+              placeholder="http://localhost:8501"
+              className="input"
+            />
+          </div>
+          <button type="submit" className="btn-dark !py-2.5 !text-xs">Simpan URL</button>
+          <button
+            type="button"
+            onClick={resetUrl}
+            className="rounded-full border border-maroon-900/15 px-4 py-2.5 text-xs font-semibold text-maroon-900/70 transition hover:border-pink hover:text-pink"
+          >
+            Reset Default
+          </button>
+        </form>
+      )}
+
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-maroon-900/10 bg-blush/60 px-5 py-3 text-xs text-maroon-900/65">
+          <span>
+            Sumber: <code className="rounded bg-white px-2 py-0.5 font-semibold text-maroon-900">{url}</code>
+          </span>
+          <span>Jika tampilan kosong, pastikan server Streamlit aktif atau klik <strong>Buka di Tab Baru</strong>.</span>
+        </div>
+        <iframe
+          key={reloadKey}
+          src={embedUrl}
+          title="Streamlit Analytics Dashboard"
+          className="h-[calc(100vh-260px)] min-h-[680px] w-full border-0 bg-white"
+        />
       </div>
     </div>
   )

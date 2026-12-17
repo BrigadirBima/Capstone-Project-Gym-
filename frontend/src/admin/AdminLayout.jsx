@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, Users, Package, Dumbbell, CalendarCheck, Receipt, MessageSquare, BarChart3, LogOut, Menu, X, RotateCcw, Search, Bell, ArrowRight } from 'lucide-react'
+import { LayoutDashboard, Users, Package, Dumbbell, CalendarCheck, Receipt, MessageSquare, BarChart3, LineChart, LogOut, Menu, X, RotateCcw, Search, Bell, ArrowRight } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
 import { todayISO, formatDateLong, rupiah } from '../lib/data.js'
 import { memberState } from '../lib/schedule.js'
@@ -15,6 +15,7 @@ export const adminNav = [
   { to: '/admin/payments', label: 'Transaksi Pembayaran', icon: Receipt },
   { to: '/admin/reminders', label: 'Pengingat WA & Risiko', icon: MessageSquare, badgeKey: 'reminders' },
   { to: '/admin/reports', label: 'Laporan', icon: BarChart3 },
+  { to: '/admin/analytics', label: 'Analitik Streamlit', icon: LineChart },
 ]
 
 export function RequireAdmin({ children }) {

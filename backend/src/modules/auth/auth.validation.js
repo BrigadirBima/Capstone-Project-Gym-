@@ -12,3 +12,15 @@ export const loginSchema = Joi.object({
   phone: Joi.string().trim().pattern(/^[0-9]{10,15}$/).required(),
   password: Joi.string().required(),
 });
+
+export const adminLoginSchema = Joi.object({
+  username: Joi.string().trim().min(3).max(60).required().messages({
+    'string.empty': 'Username admin wajib diisi',
+    'string.min': 'Username admin minimal 3 karakter',
+    'any.required': 'Username admin wajib diisi',
+  }),
+  password: Joi.string().required().messages({
+    'string.empty': 'Password wajib diisi',
+    'any.required': 'Password wajib diisi',
+  }),
+});

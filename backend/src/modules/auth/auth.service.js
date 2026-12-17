@@ -65,6 +65,31 @@ export const login = async ({ phone, password }) => {
   return { user: safeUser, token };
 };
 
+export const adminLogin = async ({ username, password }) => {
+  const user = await authRepo.findAdminByUsername(username);
+  if (!user) {
+    throw new AppError('Username atau password salah', 401);
+  }
+
+  if (user.role !== 'ADMIN') {
+    throw new AppError('Akun ini bukan akun Admin', 403);
+  }
+
+  if (!user.is_active) {
+    throw new AppError('Akun Anda sedang dinonaktifkan, hubungi admin', 403);
+  }
+
+  const isMatch = await bcrypt.compare(password, user.password_hash);
+  if (!isMatch) {
+    throw new AppError('Username atau password salah', 401);
+  }
+
+  const token = signToken(user);
+  const { password_hash, ...safeUser } = user;
+
+  return { user: safeUser, token };
+};
+
 export const getProfile = async (userId) => {
   const user = await authRepo.findUserById(userId);
   if (!user) {

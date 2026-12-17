@@ -1,4 +1,4 @@
-# Dependencies used by the Aisyah GYM Data Science notebooks
+# Dependencies used by the Aisyah GYM Data Science notebooks & Streamlit dashboard
 numpy
 pandas
 matplotlib
@@ -8,3 +8,7 @@ Faker
 joblib
 xgboost
 imbalanced-learn
+streamlit
+plotly
+openpyxl
+psycopg2-binary

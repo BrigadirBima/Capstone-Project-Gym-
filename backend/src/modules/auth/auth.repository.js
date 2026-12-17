@@ -10,9 +10,19 @@ export const findUserByPhone = async (phone) => {
   return rows[0] || null;
 };
 
+export const findAdminByUsername = async (username) => {
+  const sql = `
+    SELECT id, name, username, phone, password_hash, role, is_active, created_at
+    FROM users
+    WHERE LOWER(username) = LOWER($1)
+  `;
+  const { rows } = await query(sql, [username]);
+  return rows[0] || null;
+};
+
 export const findUserById = async (id) => {
   const sql = `
-    SELECT id, name, phone, role, is_active, created_at
+    SELECT id, name, username, phone, role, is_active, created_at
     FROM users
     WHERE id = $1
   `;

@@ -26,6 +26,18 @@ export const login = async (req, res, next) => {
   }
 };
 
+export const adminLogin = async (req, res, next) => {
+  try {
+    const result = await authService.adminLogin(req.body);
+    return sendSuccess(res, {
+      message: 'Login admin berhasil',
+      data: result,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 export const me = async (req, res, next) => {
   try {
     const user = await authService.getProfile(req.user.id);

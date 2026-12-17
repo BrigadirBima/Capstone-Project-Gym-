@@ -8,7 +8,7 @@ import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import AdminLogin from './admin/AdminLogin.jsx'
 import AdminLayout, { RequireAdmin } from './admin/AdminLayout.jsx'
-import { DashboardPage, MembersPage, PlansPage, TrainersPage, BookingsPage, PaymentsPage, RemindersPage, ReportsPage } from './admin/AdminPages.jsx'
+import { DashboardPage, MembersPage, PlansPage, TrainersPage, BookingsPage, PaymentsPage, RemindersPage, ReportsPage, StreamlitAnalyticsPage } from './admin/AdminPages.jsx'
 import { useApp } from './context/AppContext.jsx'
 
 // Scroll ke section saat ada #hash, atau kembali ke atas saat pindah halaman
@@ -74,6 +74,7 @@ export default function App() {
             <Route path="payments" element={<PaymentsPage />} />
             <Route path="reminders" element={<RemindersPage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="analytics" element={<StreamlitAnalyticsPage />} />
           </Route>
         </Routes>
         <Toaster />

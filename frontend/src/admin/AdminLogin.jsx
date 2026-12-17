@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, Navigate } from 'react-router-dom'
 import { Loader2, AlertCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 import { useApp } from '../context/AppContext.jsx'
-import { images, isStrict62Phone } from '../lib/data.js'
+import { images } from '../lib/data.js'
 
 // Layout split yang sama dengan halaman login member
 export default function AdminLogin() {
@@ -20,12 +20,11 @@ export default function AdminLogin() {
 
   const submit = async (e) => {
     e.preventDefault()
-    const cleaned = id.replace(/\D/g, '')
-    if (!cleaned || !pw) return setError('Nomor HP dan password admin wajib diisi.')
-    if (!isStrict62Phone(cleaned)) return setError('Nomor HP admin wajib menggunakan format 62 (contoh: 628000009001).')
+    const username = id.trim()
+    if (!username || !pw) return setError('Username dan password admin wajib diisi.')
     setError('')
     setLoading(true)
-    const res = await adminLogin(cleaned, pw)
+    const res = await adminLogin(username, pw)
     setLoading(false)
     if (!res.ok) return setError(res.error)
     toast('Login admin berhasil.', 'success')
@@ -68,8 +67,8 @@ export default function AdminLogin() {
             <p className="mt-2 text-sm text-maroon-900/55">Gunakan akun admin untuk mengakses dashboard operasional.</p>
             <form onSubmit={submit} noValidate className="mt-8 space-y-5">
               <div>
-                <label htmlFor="aid" className="mb-2 block text-xs font-semibold text-maroon-900/70">Nomor HP Admin (format 62)</label>
-                <input id="aid" type="tel" inputMode="tel" className="input" value={id} onChange={(e) => setId(e.target.value.replace(/\D/g, ''))} placeholder="628xxxxxxxxxx" autoComplete="tel" />
+                <label htmlFor="aid" className="mb-2 block text-xs font-semibold text-maroon-900/70">Username Admin</label>
+                <input id="aid" type="text" className="input" value={id} onChange={(e) => setId(e.target.value)} placeholder="admin" autoComplete="username" />
               </div>
               <div>
                 <label htmlFor="apw" className="mb-2 block text-xs font-semibold text-maroon-900/70">Kata sandi</label>

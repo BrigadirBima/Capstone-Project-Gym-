@@ -14,6 +14,8 @@ import {
   plansApi,
   ptBookingsApi,
   remindersApi,
+  removePendingPaymentLink,
+  savePendingPaymentLink,
   setAdminToken,
   setMemberToken,
   tokensApi,
@@ -249,14 +251,14 @@ export function AppProvider({ children }) {
 
   // ---------- admin auth ----------
   const adminLogin = useCallback(
-    async (phone, password) => {
+    async (username, password) => {
       try {
-        const res = await authApi.login({ phone: stripPhone(phone), password })
+        const res = await authApi.adminLogin({ username: String(username || '').trim(), password })
         if (res.user?.role !== 'ADMIN') {
           return { ok: false, error: 'Akun ini bukan akun Admin.' }
         }
         setAdminToken(res.token)
-        setAdmin({ ...res.user, username: String(res.user.id) })
+        setAdmin({ ...res.user, username: res.user.username || String(res.user.id) })
         await refreshAdminData(res.token)
         return { ok: true }
       } catch (err) {
@@ -279,6 +281,7 @@ export function AppProvider({ children }) {
       if (!token) return { ok: false, error: 'Login dulu untuk membeli membership.' }
       try {
         const data = await ordersApi.create(token, { plan_id: Number(planId), method })
+        savePendingPaymentLink(data?.order?.id, data?.midtrans)
         await refreshMemberData(token)
         return { ok: true, data }
       } catch (err) {
@@ -294,6 +297,7 @@ export function AppProvider({ children }) {
       if (!token) return { ok: false, error: 'Login dulu.' }
       try {
         await ordersApi.cancel(token, orderId)
+        removePendingPaymentLink(orderId)
         await refreshMemberData(token)
         return { ok: true }
       } catch (err) {
