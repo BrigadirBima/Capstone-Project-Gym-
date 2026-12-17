@@ -2,6 +2,23 @@ import { AppError } from '../../utils/app-error.js';
 import * as paymentGateway from '../../services/payment-gateway.service.js';
 import * as ordersRepo from './orders.repository.js';
 
+const pendingMidtransCache = new Map();
+
+const attachMidtransInfo = (order) => {
+  if (!order) return order;
+  if (order.status !== 'PENDING') {
+    pendingMidtransCache.delete(order.id);
+    return order;
+  }
+  const cached = pendingMidtransCache.get(order.id);
+  if (!cached) return order;
+  return {
+    ...order,
+    midtrans_snap_token: cached.snap_token,
+    midtrans_redirect_url: cached.redirect_url,
+  };
+};
+
 export const createOrder = async (userId, { plan_id, method }) => {
   const [plan, user] = await Promise.all([
     ordersRepo.findActivePlanById(plan_id),
@@ -36,6 +53,11 @@ export const createOrder = async (userId, { plan_id, method }) => {
     method,
   });
 
+  pendingMidtransCache.set(order.id, {
+    snap_token: midtransTx.snap_token,
+    redirect_url: midtransTx.redirect_url,
+  });
+
   return {
     order,
     payment,
@@ -56,10 +78,11 @@ export const createOrder = async (userId, { plan_id, method }) => {
 
 export const getOrders = async (currentUser, queryParams) => {
   const userId = currentUser.role === 'ADMIN' ? null : currentUser.id;
-  return ordersRepo.findOrders({
+  const rows = await ordersRepo.findOrders({
     userId,
     status: queryParams.status || null,
   });
+  return rows.map(attachMidtransInfo);
 };
 
 export const getOrderById = async (orderId, currentUser) => {
@@ -72,7 +95,7 @@ export const getOrderById = async (orderId, currentUser) => {
     throw new AppError('Anda tidak memiliki izin untuk melihat order ini', 403);
   }
 
-  return order;
+  return attachMidtransInfo(order);
 };
 
 export const cancelOrder = async (orderId, currentUser) => {

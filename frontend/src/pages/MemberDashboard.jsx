@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowUpRight, CalendarDays, Receipt, Ticket, Trash2, MessageCircle, ShoppingBag, Package } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Receipt, Ticket, Trash2, MessageCircle, ShoppingBag, Package, ExternalLink, RefreshCw } from 'lucide-react'
 import Reveal from '../components/Reveal.jsx'
 import { useApp } from '../context/AppContext.jsx'
 import { formatDateShort, rupiah, waLink } from '../lib/data.js'
@@ -19,8 +19,16 @@ const statusCls = {
 }
 
 export default function MemberDashboard() {
-  const { user, record, isMemberActive, cancelBooking, cancelOrder } = useApp()
+  const { user, record, isMemberActive, cancelBooking, cancelOrder, refreshMemberData, toast } = useApp()
   const [pendingCancel, setPendingCancel] = useState(null)
+  const [refreshingPay, setRefreshingPay] = useState(false)
+
+  const handleRefreshPay = async () => {
+    setRefreshingPay(true)
+    await refreshMemberData()
+    setRefreshingPay(false)
+    toast('Status pembayaran diperbarui.', 'info')
+  }
 
   const membership = record.membership
   const remaining = membership && isMemberActive ? daysLeft(membership.expiresAt) : 0
@@ -107,12 +115,23 @@ export default function MemberDashboard() {
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <Reveal className="lg:col-span-2">
             <div className="card h-full p-7">
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-pink-50 text-pink"><Receipt className="h-5 w-5" /></span>
-                <div>
-                  <h3 className="font-bold text-maroon-900">Riwayat Pembayaran</h3>
-                  <p className="text-xs text-maroon-900/55">Transaksi membership dan sesi PT yang tercatat di akunmu.</p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-pink-50 text-pink"><Receipt className="h-5 w-5" /></span>
+                  <div>
+                    <h3 className="font-bold text-maroon-900">Riwayat Pembayaran</h3>
+                    <p className="text-xs text-maroon-900/55">Transaksi membership dan sesi PT yang tercatat di akunmu.</p>
+                  </div>
                 </div>
+                {payments.some((p) => p.orderStatus === 'PENDING') && (
+                  <button
+                    onClick={handleRefreshPay}
+                    disabled={refreshingPay}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-maroon-900/15 px-3 py-1.5 text-xs font-semibold text-maroon-900/70 transition hover:border-pink hover:text-pink"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${refreshingPay ? 'animate-spin' : ''}`} /> Cek Status
+                  </button>
+                )}
               </div>
 
               {payments.length === 0 ? (
@@ -131,8 +150,18 @@ export default function MemberDashboard() {
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-bold text-maroon-900">{rupiah(p.amount)}</p>
-                        <div className="mt-1 flex items-center justify-end gap-2">
+                        <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
                           <span className={`pill ${p.status === 'PAID' ? 'bg-mint-50 text-mint-600' : p.status === 'PENDING' ? 'bg-amber-50 text-amber-700' : 'bg-maroon-900/5 text-maroon-900/55'}`}>{p.status}</span>
+                          {p.orderStatus === 'PENDING' && p.redirectUrl && (
+                            <a
+                              href={p.redirectUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-pink px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-pink-600"
+                            >
+                              Lanjutkan Bayar <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
                           {p.orderStatus === 'PENDING' && (
                             <button onClick={() => cancelOrder(p.id)} className="text-[11px] font-semibold text-pink-600 hover:underline">Batalkan</button>
                           )}

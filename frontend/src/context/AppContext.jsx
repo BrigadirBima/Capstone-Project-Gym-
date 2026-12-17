@@ -14,6 +14,8 @@ import {
   plansApi,
   ptBookingsApi,
   remindersApi,
+  removePendingPaymentLink,
+  savePendingPaymentLink,
   setAdminToken,
   setMemberToken,
   tokensApi,
@@ -279,6 +281,7 @@ export function AppProvider({ children }) {
       if (!token) return { ok: false, error: 'Login dulu untuk membeli membership.' }
       try {
         const data = await ordersApi.create(token, { plan_id: Number(planId), method })
+        savePendingPaymentLink(data?.order?.id, data?.midtrans)
         await refreshMemberData(token)
         return { ok: true, data }
       } catch (err) {
@@ -294,6 +297,7 @@ export function AppProvider({ children }) {
       if (!token) return { ok: false, error: 'Login dulu.' }
       try {
         await ordersApi.cancel(token, orderId)
+        removePendingPaymentLink(orderId)
         await refreshMemberData(token)
         return { ok: true }
       } catch (err) {

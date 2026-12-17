@@ -3,6 +3,35 @@ export const API_BASE = import.meta.env.VITE_API_URL || '/api/v1'
 
 const MEMBER_TOKEN_KEY = 'aisyah-gym-member-token'
 const ADMIN_TOKEN_KEY = 'aisyah-gym-admin-token'
+const PENDING_MIDTRANS_KEY = 'aisyah-gym-pending-midtrans'
+
+const readPendingMap = () => {
+  try {
+    return JSON.parse(localStorage.getItem(PENDING_MIDTRANS_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+
+export const savePendingPaymentLink = (orderId, midtrans) => {
+  if (!orderId || !midtrans?.redirect_url) return
+  const map = readPendingMap()
+  map[String(orderId)] = {
+    redirect_url: midtrans.redirect_url,
+    snap_token: midtrans.snap_token || null,
+  }
+  localStorage.setItem(PENDING_MIDTRANS_KEY, JSON.stringify(map))
+}
+
+export const getPendingPaymentLink = (orderId) => readPendingMap()[String(orderId)] || null
+
+export const removePendingPaymentLink = (orderId) => {
+  const map = readPendingMap()
+  if (String(orderId) in map) {
+    delete map[String(orderId)]
+    localStorage.setItem(PENDING_MIDTRANS_KEY, JSON.stringify(map))
+  }
+}
 
 export const getMemberToken = () => localStorage.getItem(MEMBER_TOKEN_KEY)
 export const setMemberToken = (token) => {
@@ -156,6 +185,9 @@ export function mapBookingFromApi(b) {
 }
 
 export function mapOrderFromApi(o) {
+  const isPending = o.status === 'PENDING'
+  if (!isPending) removePendingPaymentLink(o.id)
+  const saved = isPending ? getPendingPaymentLink(o.id) : null
   return {
     id: o.id,
     orderId: o.gateway_ref || `ORD-${o.id}`,
@@ -171,6 +203,8 @@ export function mapOrderFromApi(o) {
     date: o.paid_at || o.created_at,
     createdAt: o.created_at,
     expiredAt: o.expired_at,
+    redirectUrl: isPending ? o.midtrans_redirect_url || saved?.redirect_url || null : null,
+    snapToken: isPending ? o.midtrans_snap_token || saved?.snap_token || null : null,
   }
 }
 
