@@ -58,14 +58,16 @@ export const createSnapTransaction = async ({ amount, method, plan, user }) => {
 
 // Disiapkan untuk verifikasi webhook Midtrans pada Tahap 5B
 export const verifyMidtransSignature = ({ order_id, status_code, gross_amount, signature_key }) => {
-  const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
+  const signatureSecretKey = (
+    process.env.MIDTRANS_SIGNATURE_SECRET_KEY || process.env.MIDTRANS_SERVER_KEY
+  )?.trim();
   const normalizedSig = signature_key ? String(signature_key).trim().toLowerCase() : '';
 
-  if (!serverKey || !normalizedSig) return false;
+  if (!signatureSecretKey || !normalizedSig) return false;
 
   const expected = crypto
     .createHash('sha512')
-    .update(`${order_id}${status_code}${gross_amount}${serverKey}`)
+    .update(`${order_id}${status_code}${gross_amount}${signatureSecretKey}`)
     .digest('hex');
 
   const sigBuf = Buffer.from(normalizedSig);
