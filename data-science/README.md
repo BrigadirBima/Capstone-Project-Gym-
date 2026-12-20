@@ -44,8 +44,7 @@ data-science/
     └── README.md                          # Dokumentasi acuan ke FS & alasan integrasi native
 ```
 
-> **Catatan Lingkungan Notebook:** Seluruh notebook pada folder `notebooks/` dijalankan dan diuji di lingkungan **Google Colab**. Pastikan jalur direktori disesuaikan jika dijalankan di mesin lokal.
-
+> **Catatan Lingkungan Notebook:** Seluruh notebook pada folder `notebooks/` dijalankan dan diuji di lingkungan **Google Colab**.
 ---
 
 ## 2. Ringkasan Data & Validasi (`TC-05`)
