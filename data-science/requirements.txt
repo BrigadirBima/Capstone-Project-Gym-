@@ -1,14 +1,22 @@
-# Dependencies used by the Aisyah GYM Data Science notebooks & Streamlit dashboard
-numpy
-pandas
-matplotlib
-seaborn
-scikit-learn
-Faker
-joblib
-xgboost
-imbalanced-learn
-streamlit
-plotly
-openpyxl
-psycopg2-binary
+# === Core Data Analysis & Visualization ===
+pandas>=2.0.0
+numpy>=1.24.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+scipy>=1.11.0
+
+# === Synthetic Data Generation (01_generate_synthetic.ipynb) ===
+Faker>=24.0.0
+
+# === Machine Learning & Model Serving ===
+# Versi scikit-learn dikunci ke 1.6.1 agar deserialisasi models/risk_classifier_pipeline.joblib berjalan tanpa error
+scikit-learn==1.6.1
+xgboost>=2.0.0
+imbalanced-learn>=0.12.0
+joblib>=1.3.0
+
+# === Prototipe Dasbor Analitik (streamlit/dashboard_app.py) ===
+streamlit>=1.35.0
+plotly>=5.20.0
+openpyxl>=3.1.0
+psycopg2-binary>=2.9.9
