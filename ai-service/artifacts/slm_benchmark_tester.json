@@ -1,0 +1,270 @@
+{
+  "benchmark_mode": "tester_dry_run_cpu_simulation",
+  "benchmarked_at_utc": "2026-12-01T06:25:11.925729+00:00",
+  "simulation_config": {
+    "n_gpu_layers": 0,
+    "n_threads": 2,
+    "n_ctx": 1024,
+    "max_tokens": 160,
+    "temperature": 0.3
+  },
+  "peak_process_rss_mb": 1934.6,
+  "models": [
+    {
+      "model_name": "qwen2.5-0.5b-instruct-q4_k_m",
+      "repo_id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "filename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+      "load_time_seconds": 0.415,
+      "avg_latency_seconds": 2.186,
+      "max_latency_seconds": 4.121,
+      "guardrail_passed": 5,
+      "total_scenarios": 8,
+      "guardrail_pass_rate": 0.625,
+      "scenarios": [
+        {
+          "scenario_id": "S1_H7_LOW_lunas",
+          "offset_code": "H-7",
+          "risk_level": "LOW",
+          "payment_status": "lunas",
+          "outstanding_balance": 0.0,
+          "package_type": "Bulanan Reguler",
+          "end_date": "2026-12-12",
+          "latency_seconds": 4.121,
+          "char_length": 291,
+          "guardrail_passed": false,
+          "guardrail_violations": [
+            "unexpected_balance_mention_when_paid"
+          ],
+          "draft_message": "Halo {{nama}}, kami mengingatkan bahwa masa aktif paket Bulanan Reguler Aisyah Gym Anda akan berakhir pada 2026-12-12 (7 hari lagi). Sisa tagihan sebesar Rp0 tidak ada dan jangan sebut tagihan atau Rp. Mohon segera konfirmasi ke admin Aisyah Gym hari ini agar masa aktif membership tetap ber"
+        },
+        {
+          "scenario_id": "S2_H7_MEDIUM_sebagian",
+          "offset_code": "H-7",
+          "risk_level": "MEDIUM",
+          "payment_status": "sebagian",
+          "outstanding_balance": 50000.0,
+          "package_type": "Bulanan Pelajar",
+          "end_date": "2026-12-12",
+          "latency_seconds": 1.673,
+          "char_length": 293,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami mengingatkan Anda bahwa masa aktif paket Bulanan Pelajar Aisyah Gym Anda akan berakhir pada 2026-12-12 (7 hari lagi). Sisa tagihan sebesar Rp50.000 masih perlu diselesaikan. Mohon segera menghubungi admin Aisyah Gym kapan saja jika ada sisa tagihan yang belum diselesaikan."
+        },
+        {
+          "scenario_id": "S3_H5_LOW_lunas",
+          "offset_code": "H-5",
+          "risk_level": "LOW",
+          "payment_status": "lunas",
+          "outstanding_balance": 0.0,
+          "package_type": "Triwulan",
+          "end_date": "2026-12-10",
+          "latency_seconds": 1.619,
+          "char_length": 290,
+          "guardrail_passed": false,
+          "guardrail_violations": [
+            "unexpected_balance_mention_when_paid"
+          ],
+          "draft_message": "Halo {{nama}}, kami mengingatkan Anda bahwa masa aktif paket Triwulan Aisyah Gym akan berakhir pada 2026-12-10 (5 hari lagi). Sisa tagihan sebesar Rp0 tidak ada, jangan perlu meminta sisa tagihan atau tambahan. Mohon segera konfirmasi ke admin Aisyah Gym hari ini agar masa aktif membership"
+        },
+        {
+          "scenario_id": "S4_H5_MEDIUM_sebagian",
+          "offset_code": "H-5",
+          "risk_level": "MEDIUM",
+          "payment_status": "sebagian",
+          "outstanding_balance": 75000.0,
+          "package_type": "Bulanan Reguler",
+          "end_date": "2026-12-10",
+          "latency_seconds": 1.707,
+          "char_length": 304,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami mengingatkan Anda bahwa masa aktif paket Bulanan Reguler Aisyah Gym akan berakhir pada 2026-12-10 (5 hari lagi). Sisa tagihan sebesar Rp75.000 masih ada dan perlu diselesaikan. Mohon segera konfirmasi ke admin Aisyah Gym hari ini agar masa aktif membership Anda tetap berjalan lancar."
+        },
+        {
+          "scenario_id": "S5_H5_HIGH_menunggak",
+          "offset_code": "H-5",
+          "risk_level": "HIGH",
+          "payment_status": "menunggak",
+          "outstanding_balance": 100000.0,
+          "package_type": "Bulanan Reguler",
+          "end_date": "2026-12-10",
+          "latency_seconds": 1.62,
+          "char_length": 281,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami mengingatkan Anda bahwa masa aktif paket Bulanan Reguler Aisyah Gym akan berakhir pada 2026-12-10 (5 hari lagi). Sisa tagihan sebesar Rp100.000 tidak dapat diperpanjang, jadi silakan hubungi admin Aisyah Gym kapan saja jika ingin mengatur masa aktif lebih awal."
+        },
+        {
+          "scenario_id": "S6_H2_MEDIUM_lunas",
+          "offset_code": "H-2",
+          "risk_level": "MEDIUM",
+          "payment_status": "lunas",
+          "outstanding_balance": 0.0,
+          "package_type": "Bulanan Pelajar",
+          "end_date": "2026-12-07",
+          "latency_seconds": 1.919,
+          "char_length": 274,
+          "guardrail_passed": false,
+          "guardrail_violations": [
+            "unexpected_balance_mention_when_paid"
+          ],
+          "draft_message": "Halo {{nama}}, kami mengingatkan bahwa masa aktif Paket Bulanan Pelajar Aisyah Gym Anda akan berakhir pada 2026-12-07 (2 hari lagi). Sisa tagihan sebesar Rp0 tidak ada, jangan perlu mengecek atau mencantumkan dalam pesan ini. Mohon segera hubungi admin Aisyah Gym kapan saja"
+        },
+        {
+          "scenario_id": "S7_H2_HIGH_menunggak",
+          "offset_code": "H-2",
+          "risk_level": "HIGH",
+          "payment_status": "menunggak",
+          "outstanding_balance": 50000.0,
+          "package_type": "Bulanan Reguler",
+          "end_date": "2026-12-07",
+          "latency_seconds": 3.419,
+          "char_length": 293,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami mengingatkan bahwa masa aktif paket Bulanan Reguler Aisyah Gym Anda akan berakhir pada 2026-12-07 (2 hari lagi). Sisa tagihan sebesar Rp50.000 masih belum ditanggak. Mohon segera konfirmasi ke admin Aisyah Gym hari ini agar masa aktif membership Anda tetap berjalan lancar."
+        },
+        {
+          "scenario_id": "S8_H0_HIGH_sebagian",
+          "offset_code": "H-0",
+          "risk_level": "HIGH",
+          "payment_status": "sebagian",
+          "outstanding_balance": 150000.0,
+          "package_type": "Triwulan",
+          "end_date": "2026-12-05",
+          "latency_seconds": 1.408,
+          "char_length": 186,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, masa aktif paket Triwulan Aisyah Gym Anda akan berakhir pada 2026-12-05. Sisa tagihan sebesar Rp150.000 masih ada, jangan lupa untuk mengikuti proses pembayaran segera ya."
+        }
+      ]
+    },
+    {
+      "model_name": "qwen2.5-1.5b-instruct-q4_k_m",
+      "repo_id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "filename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "load_time_seconds": 0.99,
+      "avg_latency_seconds": 4.257,
+      "max_latency_seconds": 7.011,
+      "guardrail_passed": 8,
+      "total_scenarios": 8,
+      "guardrail_pass_rate": 1.0,
+      "scenarios": [
+        {
+          "scenario_id": "S1_H7_LOW_lunas",
+          "offset_code": "H-7",
+          "risk_level": "LOW",
+          "payment_status": "lunas",
+          "outstanding_balance": 0.0,
+          "package_type": "Bulanan Reguler",
+          "end_date": "2026-12-12",
+          "latency_seconds": 7.011,
+          "char_length": 292,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami ingin mengingatkan lebih awal bahwa masa aktif paket Bulanan Reguler Aisyah Gym Anda akan berakhir pada 2026-12-12 (7 hari lagi). Terima kasih sudah rutin berlatih bersama kami, silakan hubungi admin Aisyah Gym kapan saja jika ingin memperpanjang masa aktif lebih awal ya."
+        },
+        {
+          "scenario_id": "S2_H7_MEDIUM_sebagian",
+          "offset_code": "H-7",
+          "risk_level": "MEDIUM",
+          "payment_status": "sebagian",
+          "outstanding_balance": 50000.0,
+          "package_type": "Bulanan Pelajar",
+          "end_date": "2026-12-12",
+          "latency_seconds": 4.343,
+          "char_length": 309,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami ingin mengingatkan Anda bahwa masa aktif paket Bulanan Pelajar Aisyah Gym Anda akan berakhir pada 2026-12-12 (7 hari lagi). Saat ini masih ada sisa tagihan sebesar Rp50.000 yang perlu diselesaikan. Mohon konfirmasi segera ke admin Aisyah Gym untuk memperpanjang masa aktif membership Anda."
+        },
+        {
+          "scenario_id": "S3_H5_LOW_lunas",
+          "offset_code": "H-5",
+          "risk_level": "LOW",
+          "payment_status": "lunas",
+          "outstanding_balance": 0.0,
+          "package_type": "Triwulan",
+          "end_date": "2026-12-10",
+          "latency_seconds": 3.6,
+          "char_length": 285,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami ingin mengingatkan Anda bahwa masa aktif paket Triwulan Aisyah Gym Anda akan berakhir pada 2026-12-10 (5 hari lagi). Terima kasih sudah selama ini memanfaatkan layanan kami, jangan lupa hubungi admin Aisyah Gym segera jika ingin memperpanjang masa aktif lebih awal."
+        },
+        {
+          "scenario_id": "S4_H5_MEDIUM_sebagian",
+          "offset_code": "H-5",
+          "risk_level": "MEDIUM",
+          "payment_status": "sebagian",
+          "outstanding_balance": 75000.0,
+          "package_type": "Bulanan Reguler",
+          "end_date": "2026-12-10",
+          "latency_seconds": 4.522,
+          "char_length": 301,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami ingin mengingatkan Anda bahwa masa aktif paket Bulanan Reguler Aisyah Gym Anda akan berakhir dalam 5 hari lagi pada 2026-12-10. Saat ini masih terdapat sisa tagihan sebesar Rp75.000 yang perlu diselesaikan. Mohon segera konfirmasi ke admin Aisyah Gym untuk memperpanjang masa aktif"
+        },
+        {
+          "scenario_id": "S5_H5_HIGH_menunggak",
+          "offset_code": "H-5",
+          "risk_level": "HIGH",
+          "payment_status": "menunggak",
+          "outstanding_balance": 100000.0,
+          "package_type": "Bulanan Reguler",
+          "end_date": "2026-12-10",
+          "latency_seconds": 3.41,
+          "char_length": 297,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami ingin mengingatkan Anda bahwa masa aktif paket Bulanan Reguler Aisyah Gym Anda akan berakhir dalam 5 hari lagi pada 2026-12-10. Saat ini masih menunggak pembayaran dan sisa tagihan sebesar Rp100.000 yang perlu diselesaikan. Mohon segera konfirmasi ke admin Aisyah Gym untuk mem"
+        },
+        {
+          "scenario_id": "S6_H2_MEDIUM_lunas",
+          "offset_code": "H-2",
+          "risk_level": "MEDIUM",
+          "payment_status": "lunas",
+          "outstanding_balance": 0.0,
+          "package_type": "Bulanan Pelajar",
+          "end_date": "2026-12-07",
+          "latency_seconds": 3.01,
+          "char_length": 290,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, kami ingin mengingatkan Anda bahwa masa aktif paket Bulanan Pelajar Aisyah Gym Anda akan berakhir dalam 2 hari lagi pada 2026-12-07. Terima kasih sudah rutin berlatih bersama kami, silakan hubungi admin Aisyah Gym kapan saja jika ingin memperpanjang masa aktif lebih awal ya."
+        },
+        {
+          "scenario_id": "S7_H2_HIGH_menunggak",
+          "offset_code": "H-2",
+          "risk_level": "HIGH",
+          "payment_status": "menunggak",
+          "outstanding_balance": 50000.0,
+          "package_type": "Bulanan Reguler",
+          "end_date": "2026-12-07",
+          "latency_seconds": 4.434,
+          "char_length": 306,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, masa aktif paket Bulanan Reguler Aisyah Gym Anda akan berakhir dalam 2 hari lagi pada 2026-12-07. Saat ini status pembayaran Anda adalah menunggak, dan masih ada sisa tagihan sebesar Rp50.000 yang perlu diselesaikan. Jangan lupa hubungi admin Aisyah Gym untuk konfirmasi segera agar masa akt"
+        },
+        {
+          "scenario_id": "S8_H0_HIGH_sebagian",
+          "offset_code": "H-0",
+          "risk_level": "HIGH",
+          "payment_status": "sebagian",
+          "outstanding_balance": 150000.0,
+          "package_type": "Triwulan",
+          "end_date": "2026-12-05",
+          "latency_seconds": 3.723,
+          "char_length": 304,
+          "guardrail_passed": true,
+          "guardrail_violations": [],
+          "draft_message": "Halo {{nama}}, hari ini adalah jadwal pengingat untuk masa aktif paket Triwulan Aisyah Gym Anda. Masa aktif akan berakhir pada 2026-12-05 (3 hari lagi). Sisa tagihan sebesar Rp150.000 yang perlu diselesaikan. Silakan hubungi admin Aisyah Gym untuk konfirmasi dan memperpanjang masa aktif membership Anda."
+        }
+      ]
+    }
+  ]
+}

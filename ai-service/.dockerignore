@@ -1,0 +1,17 @@
+.venv/
+venv/
+.git/
+.gitignore
+.env
+.env.*
+kaggle.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+data/
+docs/
+models/
+models_cache/
+*.gguf
+*.log

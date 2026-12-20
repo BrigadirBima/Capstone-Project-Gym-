@@ -1,0 +1,54 @@
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables & credentials (NEVER commit)
+.env
+.env.*
+!.env.example
+kaggle.json
+*.key
+*.pem
+
+# Python cache & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Kaggle staging folder & source v2 archive (never commit)
+ml/kaggle_dataset/
+data/v2/
+data/archive/
+
+# Internal agent planning/handoff docs (never commit)
+agent_handoff_context_guide.md
+execution_plan_immediate_breakdown.md
+
+# Runtime & training logs
+*.log
+
+# Local LLM / SLM model weights & large binaries
+models/
+models_cache/
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
